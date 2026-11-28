@@ -1,0 +1,50 @@
+name: Import upstream source
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Plus repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: target
+          fetch-depth: 1
+
+      - name: Checkout upstream source
+        uses: actions/checkout@v4
+        with:
+          repository: nueex/ps-mtp-explorer
+          ref: main
+          path: upstream
+          fetch-depth: 1
+          lfs: true
+
+      - name: Copy upstream source
+        shell: bash
+        run: |
+          rsync -a --delete \
+            --exclude='.git' \
+            --exclude='.github/workflows/plus-import-upstream.yml' \
+            --exclude='.plus/' \
+            upstream/ target/
+
+      - name: Commit imported source
+        working-directory: target
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No upstream changes to import."
+            exit 0
+          fi
+          git commit -m "Import upstream source as independent Plus project"
+          git push origin HEAD:main
