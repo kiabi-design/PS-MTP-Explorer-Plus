@@ -229,5 +229,15 @@
       ],
       "sha256": "64148659f9a5f245940f022acfe57734de96e16b59bc2c66a594355ae12864f1"
     }
+  },
+  "vantalink_branding": {
+    "source": "Original AI-generated VantaLink emblem created for this project",
+    "logo_file": "assets/vantalink-logo.png",
+    "icon_files": [
+      "assets/icon.png",
+      "assets/reference/icon0.png"
+    ],
+    "wordmark_file": "assets/reference/wordmark.png",
+    "sha256_logo": "5a2333384776d61be516f83561e57b25102fa9130b01d847f24c89e657e48d80"
   }
 }
