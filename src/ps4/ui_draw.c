@@ -35,6 +35,12 @@ uint32_t ui_theme_color(uint32_t c) {
     int r=c&255,g=(c>>8)&255,b=(c>>16)&255;
     /* Keep the controller, artwork, warning and black overlay colors. */
     if(r-g>17 || g-r>17 || r-b>17 || b-r>17 || r<15)return c;
+    if(theme==PSMTP_THEME_GLASS) {
+        if(c==UI_WHITE)return UI_RGB(239,246,250);
+        if(r<95)return UI_RGB(r*3/4,g*3/4+5,b*3/4+12);
+        if(r<190)return UI_RGB(r-13,g-5,b+10>255?255:b+10);
+        return UI_RGB(r,g<246?g+7:255,b<250?b+5:255);
+    }
     if(r<95){
         int shade=theme==PSMTP_THEME_LIGHT?r+22:r*3/4;
         return UI_RGB(shade,shade+2,shade+15);
@@ -149,8 +155,9 @@ void ui_box(int x,int y,int w,int h,int r,uint32_t fill,uint32_t stroke,int bord
     draw_box(x,y,w,h,r,fill,stroke,border,1,NULL);
 }
 void ui_explorer_card(unsigned card,int x,int y,int w,int h,int radius,int selected){
-    const uint32_t *colors=theme==PSMTP_THEME_DARK?dark_cards[card]:light_cards[card];
-    uint32_t border=selected?UI_RGB(246,244,250):theme==PSMTP_THEME_DARK?UI_RGB(54,55,67):UI_RGB(91,93,109);
+    int dark=theme==PSMTP_THEME_DARK || theme==PSMTP_THEME_GLASS;
+    const uint32_t *colors=dark?dark_cards[card]:light_cards[card];
+    uint32_t border=selected?UI_RGB(224,247,255):theme==PSMTP_THEME_GLASS?UI_RGB(75,145,174):dark?UI_RGB(54,55,67):UI_RGB(91,93,109);
     draw_box(x,y,w,h,radius,0,border,selected?4:2,4+(int)card+13*theme,colors);
 }
 static float segment_distance_squared(float x,float y,float vx,float vy,float inverse_length) {
@@ -432,8 +439,8 @@ static void paint_gradient(const uint32_t *stops,unsigned cols,unsigned rows,int
     free(horizontal);
 }
 static void reference_backdrop(int settings) {
-    int dark=theme==PSMTP_THEME_DARK;
-    uint32_t edge=dark?UI_RGB(35,39,51):UI_RGB(73,75,90);
+    int dark=theme==PSMTP_THEME_DARK || theme==PSMTP_THEME_GLASS;
+    uint32_t edge=theme==PSMTP_THEME_GLASS?UI_RGB(49,91,112):dark?UI_RGB(35,39,51):UI_RGB(73,75,90);
     paint_gradient(dark?dark_header:light_header,17,4,0,0,W,122);
     paint_gradient(dark?dark_footer:light_footer,17,5,0,951,W,129);
     if(settings){

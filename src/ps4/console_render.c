@@ -206,11 +206,11 @@ static void file_art(const psmtp_ui_item *item,int x,int y,int width,int height)
 static void multi_highlight(int x,int y,int width,int height,int radius,int focused) {
     static const uint32_t fill[PSMTP_THEME_COUNT]={
         [PSMTP_THEME_LIGHT]=UI_RGB(87,80,96),[PSMTP_THEME_DARK]=UI_RGB(57,52,67),
-        [PSMTP_THEME_CLASSIC]=UI_RGB(68,56,58)
+        [PSMTP_THEME_CLASSIC]=UI_RGB(68,56,58),[PSMTP_THEME_GLASS]=UI_RGB(35,65,82)
     };
     static const uint32_t edge[PSMTP_THEME_COUNT]={
         [PSMTP_THEME_LIGHT]=UI_RGB(153,143,163),[PSMTP_THEME_DARK]=UI_RGB(113,102,127),
-        [PSMTP_THEME_CLASSIC]=UI_RGB(132,110,112)
+        [PSMTP_THEME_CLASSIC]=UI_RGB(132,110,112),[PSMTP_THEME_GLASS]=UI_RGB(91,171,202)
     };
     int theme=panel->theme;
     if(theme<0 || theme>=PSMTP_THEME_COUNT)theme=PSMTP_THEME_LIGHT;
@@ -474,16 +474,26 @@ static void settings_copy(int x,int y,int size,int width,int maximum,const char 
     }
     if(used && row<maximum){line[used]=0;ui_text(x,y+row*(size+10),size,width,line,color);}
 }
-static void install_mode_overlay(void){
-    ui_shadow(370,240,1180,558,12);ui_box(370,240,1180,558,12,PANEL,LINE,2);ui_text(410,273,33,1100,"Installation Mode",WHITE);
-    for(int i=0;i<2;++i){int y=350+i*136,selected=panel->index==(size_t)i;uint32_t c=selected?RGB(30,26,30):WHITE;
-        ui_box(401,y-8,1118,118,8,selected?RGB(218,213,219):RGB(31,28,31),selected?WHITE:LINE,2);ui_ring(434,y+30,11,2,c,255);if(panel->install_mode==i)ui_box(428,y+24,12,12,6,c,0,0);
-        ui_text(474,y+8,28,1010,i?"Direct Installation from Phone":"Fast Installation (Default)",c);
-        ui_text(474,y+55,23,1010,i?"Install without an extra PKG copy on internal storage.":"Copy the PKG to internal storage, then install it.",c);
-    }
-    ui_text(411,668,23,1090,"Keep the app open and the source connected during installation.",MUTED);
-    control_hint(411,735,24,1090,"Cross Apply    Circle Cancel",WHITE);
-}
+static void install_mode_overlay(void){
+
+    ui_shadow(370,240,1180,558,12);ui_box(370,240,1180,558,12,PANEL,LINE,2);ui_text(410,273,33,1100,"Installation Mode",WHITE);
+
+    for(int i=0;i<2;++i){int y=350+i*136,selected=panel->index==(size_t)i;uint32_t c=selected?RGB(30,26,30):WHITE;
+
+        ui_box(401,y-8,1118,118,8,selected?RGB(218,213,219):RGB(31,28,31),selected?WHITE:LINE,2);ui_ring(434,y+30,11,2,c,255);if(panel->install_mode==i)ui_box(428,y+24,12,12,6,c,0,0);
+
+        ui_text(474,y+8,28,1010,i?"Direct Installation from Phone":"Fast Installation (Default)",c);
+
+        ui_text(474,y+55,23,1010,i?"Install without an extra PKG copy on internal storage.":"Copy the PKG to internal storage, then install it.",c);
+
+    }
+
+    ui_text(411,668,23,1090,"Keep the app open and the source connected during installation.",MUTED);
+
+    control_hint(411,735,24,1090,"Cross Apply    Circle Cancel",WHITE);
+
+}
+
 static void settings_qr(const unsigned char *data){
     if(!data || data[0]<21 || data[0]>49)return;
     int size=data[0],scale=6,extent=(size+8)*scale;
@@ -497,7 +507,7 @@ static void settings_qr(const unsigned char *data){
 
 static void settings_page(const char *status){
     static const char *const labels[]={"Speed Boost","Installation Mode","Theme","Direct Download","Transfer Mode","Check for Updates","Restore Default"};
-    static const char *const themes[PSMTP_THEME_COUNT]={"Light","Dark","Classic"};
+    static const char *const themes[PSMTP_THEME_COUNT]={"Light","Dark","Classic","Glass"};
     size_t selected=panel->index;(void)status;
     ui_art(UI_SETTINGS,80,160,42,42,WHITE);ui_text(146,154,38,1550,"Settings",WHITE);
     int row=0;
@@ -520,11 +530,11 @@ static void settings_page(const char *status){
         }
         if(i==PSMTP_SETTINGS_THEME){
             for(int option=0;option<PSMTP_THEME_COUNT;++option){
-                int x=752+option*116;
+                int x=744+option*94;
                 int active_theme=option==panel->theme;
                 int focused=chosen && option==panel->theme_choice;
-                if(active_theme || focused)ui_box(x,y+22,106,46,6,active_theme?RGB(58,55,60):0,focused?WHITE:LINE,focused?3:1);
-                ui_center(x,y+27,25,106,themes[option],active_theme || focused?WHITE:MUTED);
+                if(active_theme || focused)ui_box(x,y+22,88,46,6,active_theme?RGB(58,55,60):0,focused?WHITE:LINE,focused?3:1);
+                ui_center(x,y+27,25,88,themes[option],active_theme || focused?WHITE:MUTED);
             }
         }
         if(i==PSMTP_SETTINGS_INSTALL || i==PSMTP_SETTINGS_DOWNLOAD_MODE){
