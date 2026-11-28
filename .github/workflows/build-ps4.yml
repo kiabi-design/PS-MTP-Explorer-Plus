@@ -1,1 +1,73 @@
+name: Build PS4 PKG
 
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-ps4:
+    runs-on: windows-2022
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Set up LLVM
+        uses: llvm-actions/setup-llvm@v1
+        with:
+          version: '18.1.8'
+
+      - name: Set up .NET runtime
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Verify build tools
+        shell: pwsh
+        run: |
+          python --version
+          clang --version
+          ld.lld --version
+          llvm-ar --version
+          cmake --version
+          ninja --version
+          dotnet --list-runtimes
+
+      - name: Install OpenOrbis SDK
+        run: python tools/bootstrap_openorbis.py
+
+      - name: Build production PKG
+        shell: pwsh
+        run: |
+          python tools/build_ps4.py --production --package --cc clang --ld ld.lld --output build-ps4
+
+      - name: Inspect PS4 package
+        shell: pwsh
+        run: |
+          python tools/inspect_ps4.py build-ps4 --sdk ".tools/sdk/OpenOrbis/PS4Toolchain"
+          python tools/verify_production_release.py build-ps4
+
+      - name: Upload verified PKG
+        uses: actions/upload-artifact@v4
+        with:
+          name: PS-MTP-Explorer-Plus-PS4-PKG
+          path: |
+            build-ps4/IV0000-NUEX00001_00-NUEEXMTP00000000.pkg
+            build-ps4/build-report.json
+            build-ps4/structure-report.json
+            build-ps4/production-audit.json
+          if-no-files-found: error
+          retention-days: 30
+          
