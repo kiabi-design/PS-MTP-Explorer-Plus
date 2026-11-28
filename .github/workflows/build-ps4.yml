@@ -1,4 +1,3 @@
-
 name: Build PS4 PKG
 
 on:
@@ -7,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-ps4:
@@ -39,35 +38,18 @@ jobs:
         shell: pwsh
         run: |
           python --version
-
           $clang = Get-Command clang.exe -ErrorAction Stop
           Write-Host "Clang: $($clang.Source)"
           & $clang.Source --version
-
           $linker = Get-Command ld.lld.exe -ErrorAction SilentlyContinue
-
           if (-not $linker) {
             $fallback = "C:\Program Files\LLVM\bin\ld.lld.exe"
-
-            if (Test-Path $fallback) {
-              $linkerPath = $fallback
-            } else {
-              Write-Host "LLVM directory contents:"
-              Get-ChildItem "C:\Program Files\LLVM\bin" |
-                Where-Object { $_.Name -match "lld" }
-
-              throw "ld.lld.exe not found. LLVM linker is required."
-            }
-          } else {
-            $linkerPath = $linker.Source
-          }
-
+            if (Test-Path $fallback) { $linkerPath = $fallback }
+            else { throw "ld.lld.exe not found. LLVM linker is required." }
+          } else { $linkerPath = $linker.Source }
           Write-Host "Linker: $linkerPath"
           & $linkerPath --version
-
-          "PS4_LD=$linkerPath" |
-            Out-File -FilePath $env:GITHUB_ENV -Append
-
+          "PS4_LD=$linkerPath" | Out-File -FilePath $env:GITHUB_ENV -Append
           llvm-ar --version
           cmake --version
           ninja --version
@@ -77,50 +59,59 @@ jobs:
         shell: pwsh
         run: |
           python tools/bootstrap_openorbis.py
+          if ($LASTEXITCODE -ne 0) { throw "OpenOrbis SDK setup failed." }
+
+      - name: Apply Russian language
+        shell: pwsh
+        run: |
+          python tools/apply_russian_translation.py
+          if ($LASTEXITCODE -ne 0) { throw "Russian localization failed." }
+
+      - name: Commit Russian source changes
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/ps4/preferences.h src/ps4/preferences.c src/ps4/console_render.h src/ps4/console_render.c src/ps4/main.c src/ps4/ui_draw.h src/ps4/ui_draw.c src/ps4/system_dialog.c src/ps4/notify.c
+          git diff --cached --quiet
+          if ($LASTEXITCODE -ne 0) {
+            git commit -m "Add Russian language option and UI translations"
+            if ($LASTEXITCODE -ne 0) { throw "Could not create localization commit." }
+            git push origin "HEAD:$env:GITHUB_REF_NAME"
+            if ($LASTEXITCODE -ne 0) { throw "Could not push localization commit. Check Actions write permissions." }
+          } else {
+            Write-Host "Russian source changes are already committed."
+          }
 
       - name: Build production PKG
         shell: pwsh
         run: |
           $clang = (Get-Command clang.exe -ErrorAction Stop).Source
-
-          Write-Host "Using Clang: $clang"
-          Write-Host "Using linker: $env:PS4_LD"
-
           python tools/build_ps4.py `
             --production `
             --package `
             --cc "$clang" `
             --ld "$env:PS4_LD" `
             --output build-ps4
-
-          if ($LASTEXITCODE -ne 0) {
-            throw "PS4 PKG build failed."
-          }
+          if ($LASTEXITCODE -ne 0) { throw "PS4 PKG build failed." }
 
       - name: Inspect PS4 package
         shell: pwsh
         run: |
           python tools/inspect_ps4.py build-ps4 --sdk ".tools/sdk/OpenOrbis/PS4Toolchain"
-
-          if ($LASTEXITCODE -ne 0) {
-            throw "PS4 package inspection failed."
-          }
-
+          if ($LASTEXITCODE -ne 0) { throw "PS4 package inspection failed." }
           python tools/verify_production_release.py build-ps4
+          if ($LASTEXITCODE -ne 0) { throw "Production release verification failed." }
 
-          if ($LASTEXITCODE -ne 0) {
-            throw "Production release verification failed."
-          }
-
-      - name: Upload verified PKG
+      - name: Upload verified PKG and source
         uses: actions/upload-artifact@v4
         with:
-          name: PS-MTP-Explorer-Plus-PS4-PKG
+          name: PS-MTP-Explorer-Plus-Russian-Phase2
           path: |
             build-ps4/IV0000-NUEX00001_00-NUEEXMTP00000000.pkg
             build-ps4/build-report.json
             build-ps4/structure-report.json
             build-ps4/production-audit.json
+            russian-source-files.zip
           if-no-files-found: error
           retention-days: 30
-          
