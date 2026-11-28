@@ -1,0 +1,22 @@
+# PS MTP Explorer
+# Original Author: nueex
+# Copyright (C) 2026 nueex
+# SPDX-License-Identifier: GPL-3.0-or-later
+# GNU GPL version 3 or later; see LICENSE and LICENSING.md.
+# WITHOUT ANY WARRANTY; see LICENSE.
+# Historical MIT permissions/notices: LICENSES/MIT-legacy.txt.
+
+# Cross-platform Python owns the compiler/link/package commands so flags do not drift.
+# Run: make -f Makefile.ps4 [package]; see BUILD.md.
+PYTHON ?= python3
+ifeq ($(EXPERIMENTAL_USB),1)
+MODE := --experimental-usb
+else
+MODE := --production
+endif
+SDK_ARG := $(if $(OO_PS4_TOOLCHAIN),--sdk "$(OO_PS4_TOOLCHAIN)",)
+all:
+	$(PYTHON) tools/build_ps4.py $(MODE) $(SDK_ARG)
+package:
+	$(PYTHON) tools/build_ps4.py $(MODE) $(SDK_ARG) --package
+.PHONY: all package
