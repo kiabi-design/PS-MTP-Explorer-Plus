@@ -179,7 +179,7 @@ static int http_open(update_http **out,const char *url,psmtp_work *work,int down
     h->ssl=h->api.ssl_init(4*1024*1024);if(h->ssl<0)return online_failure(h,"initialize-ssl",h->ssl,MTP_IO);
     h->http=h->api.http_init(h->pool,h->ssl,2*1024*1024);if(h->http<0)return online_failure(h,"initialize-http",h->http,MTP_IO);
     rc=update_platform_trust(h);if(rc)return online_failure(h,"load-trust-roots",rc,MTP_IO);
-    h->template_id=h->api.template_create(h->http,link && *link->agent ? link->agent : "PS-MTP-Explorer/" PSMTP_VERSION,2,0);if(h->template_id<0)return online_failure(h,"create-template",h->template_id,MTP_IO);
+    h->template_id=h->api.template_create(h->http,link && *link->agent ? link->agent : "VantaLink-Explorer/" PSMTP_VERSION,2,0);if(h->template_id<0)return online_failure(h,"create-template",h->template_id,MTP_IO);
     /* Native TLS verification stays enabled. Link redirects are checked before
      * each request so native auto-redirect cannot forward credentials. */
     unsigned initial_timeout=link?7000000u:2000000u;
@@ -370,7 +370,7 @@ static int save_package(update_http *h,psmtp_update_job *job){
     if(mkdir(PSMTP_UPDATE_DIRECTORY,0777) && errno!=EEXIST)return MTP_FILESYSTEM;
     root=psmtp_native_directory("/data",PSMTP_UPDATE_DIRECTORY);if(root<0)return MTP_FILESYSTEM;
     for(unsigned i=0;i<32;++i)snprintf(hex+i*2,3,"%02x",m->sha256[i]);
-    snprintf(final,sizeof(final),PSMTP_UPDATE_DIRECTORY "/PS-MTP-Explorer-%s-%.12s.pkg",m->version,hex);
+    snprintf(final,sizeof(final),PSMTP_UPDATE_DIRECTORY "/VantaLink-Explorer-%s-%.12s.pkg",m->version,hex);
     snprintf(temporary,sizeof(temporary),PSMTP_UPDATE_DIRECTORY "/.psmtp-update-XXXXXX");
     fd=mkstemp(temporary);if(fd<0){rc=MTP_FILESYSTEM;goto end;}
     psmtp_sha256_init(&hash);

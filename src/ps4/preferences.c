@@ -12,7 +12,7 @@
 #include <unistd.h>
 #endif
 #define PREFERENCE_BYTES 256u
-void psmtp_preferences_defaults(psmtp_preferences *p){memset(p,0,sizeof(*p));}
+void psmtp_preferences_defaults(psmtp_preferences *p){memset(p,0,sizeof(*p));p->theme=PSMTP_THEME_DARK;}
 static int valid(const psmtp_preferences *p){
     return p && (p->list_view==0 || p->list_view==1) && p->sort_mode>=0 &&
         p->sort_mode<PSMTP_SORT_COUNT && (p->speed_boost==0 || p->speed_boost==1) &&
@@ -31,9 +31,9 @@ static int field(const char **cursor,const char *key,unsigned limit,unsigned *va
     *cursor=p;return 0;
 }
 static int decode(psmtp_preferences *p,char *text,size_t size){
-    unsigned version,list,sort,boost,mode=0,legacy_direct,theme=PSMTP_THEME_LIGHT,language=PSMTP_LANGUAGE_ENGLISH;const char *cursor=text;psmtp_preferences next;
+    unsigned version,list,sort,boost,mode=0,legacy_direct,theme=PSMTP_THEME_DARK,language=PSMTP_LANGUAGE_ENGLISH;const char *cursor=text;psmtp_preferences next;
     if(memchr(text,0,size))return MTP_PROTOCOL;text[size]=0;
-    if(field(&cursor,"version=",7,&version) || version<1 ||
+    if(field(&cursor,"version=",8,&version) || version<1 ||
        field(&cursor,"list_view=",1,&list) || field(&cursor,"sort_mode=",PSMTP_SORT_COUNT-1,&sort) ||
        field(&cursor,"speed_boost=",1,&boost))return MTP_PROTOCOL;
     if(version>=2 && field(&cursor,"install_mode=",1,&mode))return MTP_PROTOCOL;
@@ -44,6 +44,8 @@ static int decode(psmtp_preferences *p,char *text,size_t size){
         if(theme==1)theme=PSMTP_THEME_CLASSIC;
     }else if(version>=5 && field(&cursor,"theme=",PSMTP_THEME_COUNT-1,&theme))return MTP_PROTOCOL;
     if(version>=7 && field(&cursor,"language=",PSMTP_LANGUAGE_COUNT-1,&language))return MTP_PROTOCOL;
+    /* Existing installs migrate once to the new black VantaLink theme. */
+    if(version<8)theme=PSMTP_THEME_DARK;
     if(*cursor)return MTP_PROTOCOL;
     next.list_view=(int)list;next.sort_mode=(int)sort;next.speed_boost=(int)boost;next.install_mode=(int)mode;next.theme=(int)theme;next.language=(int)language;*p=next;return 0;
 }
@@ -72,7 +74,7 @@ done:
 int psmtp_preferences_save(const psmtp_preferences *p,FILE *log){
     char bytes[PREFERENCE_BYTES];int directory=-1,fd=-1,created=0,rc=MTP_FILESYSTEM,error=0,n;size_t written=0;
     if(!valid(p))return MTP_STATE;
-    n=snprintf(bytes,sizeof(bytes),"version=7\nlist_view=%d\nsort_mode=%d\nspeed_boost=%d\ninstall_mode=%d\ntheme=%d\nlanguage=%d\n",p->list_view,p->sort_mode,p->speed_boost,p->install_mode,p->theme,p->language);
+    n=snprintf(bytes,sizeof(bytes),"version=8\nlist_view=%d\nsort_mode=%d\nspeed_boost=%d\ninstall_mode=%d\ntheme=%d\nlanguage=%d\n",p->list_view,p->sort_mode,p->speed_boost,p->install_mode,p->theme,p->language);
     if(n<0 || (size_t)n>=sizeof(bytes))return MTP_STATE;
     directory=psmtp_native_directory("/",PSMTP_PREFERENCES_DIRECTORY);
     if(directory<0 && errno==ENOENT){

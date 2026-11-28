@@ -134,7 +134,7 @@ static const struct {const char *en,*ru;} ui_translations[]={
     {"Software update","Обновление программы"},
     {"Downloading update","Загрузка обновления"},
     {"The app will open normally if no update is available.","Если обновление не найдено, приложение откроется обычно."},
-    {"Check Firebase for a newer version of PS MTP Explorer.","Проверить наличие новой версии PS MTP Explorer."},
+    {"Check Firebase for a newer version of VantaLink Explorer.","Проверить наличие новой версии VantaLink Explorer."},
     {"The verified PKG will be saved in /data/pkg.","Проверенный PKG будет сохранён в /data/pkg."},
     {"Changes could not be saved. Check storage access.","Не удалось сохранить изменения. Проверьте доступ к хранилищу."},
     {"Your choices are saved for the next launch.","Настройки сохраняются для следующего запуска."},
@@ -412,7 +412,14 @@ void ui_box(int x,int y,int w,int h,int r,uint32_t fill,uint32_t stroke,int bord
 void ui_explorer_card(unsigned card,int x,int y,int w,int h,int radius,int selected){
     int dark=theme==PSMTP_THEME_DARK || theme==PSMTP_THEME_GLASS;
     const uint32_t *colors=dark?dark_cards[card]:light_cards[card];
-    uint32_t border=selected?UI_RGB(224,247,255):theme==PSMTP_THEME_GLASS?UI_RGB(75,145,174):dark?UI_RGB(54,55,67):UI_RGB(91,93,109);
+    uint32_t border=selected?UI_RGB(45,174,255):theme==PSMTP_THEME_GLASS?UI_RGB(75,145,174):dark?UI_RGB(42,54,70):UI_RGB(91,93,109);
+    if(theme==PSMTP_THEME_DARK){
+        ui_box(x,y,w,h,radius,selected?UI_RGB(15,25,38):UI_RGB(14,18,25),
+               selected?UI_RGB(55,177,255):UI_RGB(35,45,59),selected?4:2);
+        if(selected)ui_box(x+5,y+5,w-10,h-10,radius>4?radius-2:2,
+                           UI_RGB(16,27,41),UI_RGB(27,87,132),1);
+        return;
+    }
     draw_box(x,y,w,h,radius,0,border,selected?4:2,4+(int)card+13*theme,colors);
 }
 static float segment_distance_squared(float x,float y,float vx,float vy,float inverse_length) {
@@ -695,7 +702,24 @@ static void paint_gradient(const uint32_t *stops,unsigned cols,unsigned rows,int
 }
 static void reference_backdrop(int settings) {
     int dark=theme==PSMTP_THEME_DARK || theme==PSMTP_THEME_GLASS;
-    uint32_t edge=theme==PSMTP_THEME_GLASS?UI_RGB(49,91,112):dark?UI_RGB(35,39,51):UI_RGB(73,75,90);
+    uint32_t edge=theme==PSMTP_THEME_GLASS?UI_RGB(49,91,112):dark?UI_RGB(28,48,72):UI_RGB(73,75,90);
+    if(theme==PSMTP_THEME_DARK) {
+        /* VantaLink: near-black PS4 System UI with restrained blue separators. */
+        ui_rect(0,0,W,H,UI_RGB(4,6,10));
+        ui_rect(0,0,W,121,UI_RGB(9,13,20));
+        ui_rect(0,951,W,129,UI_RGB(7,10,16));
+        if(settings) ui_rect(0,122,W,828,UI_RGB(5,8,13));
+        else {
+            ui_rect(0,122,363,828,UI_RGB(8,11,17));
+            ui_rect(364,122,1114,828,UI_RGB(5,7,12));
+            ui_rect(1479,122,441,828,UI_RGB(8,11,17));
+            ui_rect(363,122,1,828,UI_RGB(20,43,68));
+            ui_rect(1478,122,1,828,UI_RGB(20,43,68));
+        }
+        ui_rect(0,121,W,1,UI_RGB(25,47,72));
+        ui_rect(0,950,W,1,UI_RGB(25,47,72));
+        return;
+    }
     paint_gradient(dark?dark_header:light_header,17,4,0,0,W,122);
     paint_gradient(dark?dark_footer:light_footer,17,5,0,951,W,129);
     if(settings){

@@ -117,7 +117,7 @@ static void header(void) {
     char clock_text[48],release[128];time_t now;struct tm *clock;
     snprintf(release,sizeof(release),"v%s",panel && panel->display_version?panel->display_version:PSMTP_VERSION);
     int version_size=reference_theme()?26:31;
-    ui_art(UI_WORDMARK,64,43,570,48,0);ui_text(651,reference_theme()?54:49,version_size,350,release,MUTED);ui_text(651+psmtp_font_width(release,version_size)+10,54,25,160,"by nueex",MUTED);ui_art(UI_PLATFORM,1514,48,176,39,0);
+    ui_art(UI_WORDMARK,64,43,570,48,0);ui_text(651,reference_theme()?54:49,version_size,350,release,MUTED);ui_text(651+psmtp_font_width(release,version_size)+10,54,25,160,"PS4 EDITION",MUTED);ui_art(UI_PLATFORM,1514,48,176,39,0);
     if(panel && panel->clock_text) snprintf(clock_text,sizeof(clock_text),"%s",panel->clock_text);
     else {now=time(NULL);clock=localtime(&now);if(clock) {strftime(clock_text,sizeof(clock_text),"%I:%M %p",clock);if(clock_text[0]=='0') memmove(clock_text,clock_text+1,strlen(clock_text));}else strcpy(clock_text,"--:--");}
     ui_text(1737,47,28,170,clock_text,WHITE);
@@ -561,7 +561,7 @@ static void settings_page(const char *status){
     else if(selected==PSMTP_SETTINGS_THEME){settings_copy(1242,362,28,580,4,"Press Left or Right to highlight a theme. Press Cross to apply it.",WHITE);}
     else if(selected==PSMTP_SETTINGS_LANGUAGE){settings_copy(1242,362,28,580,4,"Choose the interface language. Press Left or Right to select, then press Cross to apply.",WHITE);
         settings_copy(1242,544,27,580,3,"The language choice is saved with your other app settings.",MUTED);}
-    else if(selected==PSMTP_SETTINGS_UPDATE){settings_copy(1242,362,28,580,4,"Check Firebase for a newer version of PS MTP Explorer.",WHITE);}
+    else if(selected==PSMTP_SETTINGS_UPDATE){settings_copy(1242,362,28,580,4,"Check Firebase for a newer version of VantaLink Explorer.",WHITE);}
     else if(selected==PSMTP_SETTINGS_INSTALL){settings_copy(1242,362,28,580,4,"Choose the method for installing packages. Fast mode is recommended for most setups and is the default.",WHITE);
         settings_copy(1242,543,27,580,5,panel->install_mode?"Direct mode reads the PKG from your phone. Keep networking enabled and your phone connected.":"Fast mode copies phone PKGs to internal storage first, then installs them. Internal and USB sources stay the same.",MUTED);}
     else if(selected==PSMTP_SETTINGS_DOWNLOAD){

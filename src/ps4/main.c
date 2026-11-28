@@ -604,12 +604,12 @@ static void check_for_updates(int manual){int rc,choice;char text[512];
             if(rc==MTP_STATE)snprintf(text,sizeof(text),"The update connection is busy.\nTry again after the current transfer finishes.");
             else if(rc==MTP_NO_INTERNET)strcpy(text,"No internet connection");
             else if(rc)strcpy(text,"Could not check for updates.\nCheck your connection and the Firebase release configuration.");
-            else snprintf(text,sizeof(text),"PS MTP Explorer %s is up to date.",PSMTP_VERSION);
+            else snprintf(text,sizeof(text),"VantaLink Explorer %s is up to date.",PSMTP_VERSION);
             notice_dialog("Software update",text);
         }
         goto done;
     }
-    preview_quiet();snprintf(text,sizeof(text),"PS MTP Explorer %s is available.\n\nDownload the update to /data/pkg?\nYour current installation will stay open.",app.update_job->manifest.version);
+    preview_quiet();snprintf(text,sizeof(text),"VantaLink Explorer %s is available.\n\nDownload the update to /data/pkg?\nYour current installation will stay open.",app.update_job->manifest.version);
     choice=psmtp_system_dialog(text,1,update_dialog_pump,NULL,app.stream);(void)psmtp_screen_buttons();
     if(psmtp_system_dialog_busy())psmtp_ps4_exit(1,app.file);if(choice!=1 || psmtp_ps4_exit_pending())goto done;
     app.update_job->download=1;rc=update_work();if(psmtp_ps4_exit_pending())goto done;
@@ -2289,7 +2289,7 @@ int main(void) {
 #ifndef PSMTP_PRODUCTION
     app.file=open_log(PSMTP_DIAGNOSTIC_LOG_PATH,"a");log_errno=errno;if(app.file) setvbuf(app.file,NULL,_IOFBF,65536);
     sink.write=log_write;app.stream=fopencookie(NULL,"w",sink);if(!app.stream) psmtp_ps4_exit(1,app.file);setvbuf(app.stream,NULL,_IONBF,0);
-    fputs("\n=== PS MTP Explorer " PSMTP_VERSION " ===\n",app.stream);
+    fputs("\n=== VantaLink Explorer " PSMTP_VERSION " ===\n",app.stream);
     if(!app.file) fprintf(app.stream,"General log unavailable errno=%d\n",log_errno);
 #else
     app.stream=psmtp_release_log_stream();
