@@ -230,4 +230,146 @@ if "PSMTP_LANGUAGE_RUSSIAN" not in (ROOT / "src/ps4/preferences.h").read_text(en
         ("D-pad Scroll","Крестовина — прокрутка"),("Cross  Open     Circle  Cancel","X — открыть     Круг — отмена"),
         ("Circle  Cancel","Круг — отмена"),("R3 Details","R3 — сведения"),
         ("Copy complete.","Копирование завершено."),("Copy cancelled.","Копирование отменено."),
-        ("Copy started. K
+        ("Copy started. Keep source and destination connected.","Копирование начато. Не отключайте источник и назначение."),
+        ("Copy stopped. Check the app for details.","Копирование остановлено. Подробности — в приложении."),
+        ("Move complete.","Перемещение завершено."),("Move cancelled.","Перемещение отменено."),
+        ("Move started. Keep source and destination connected.","Перемещение начато. Не отключайте источник и назначение."),
+        ("Move stopped. Check the app for details.","Перемещение остановлено. Подробности — в приложении."),
+        ("Transfer continues. X shows progress; Circle cancels.","Передача продолжается. X — ход выполнения; Круг — отмена."),
+        ("Keep PSMTP open while installing.","Не закрывайте PSMTP во время установки."),
+        ("Keep PSMTP open and your phone connected.","Не закрывайте PSMTP и не отключайте телефон."),
+        ("Keep the app open and the source connected during installation.","Не закрывайте приложение и не отключайте источник во время установки."),
+        ("Please wait","Подождите"),("Paused","Приостановлено"),("Playback ended.","Воспроизведение завершено."),
+        ("Playing","Воспроизводится"),("Volume %u%%","Громкость %u%%"),
+        ("Please check the destination and try again.","Проверьте папку назначения и повторите попытку."),
+        ("Select an item on writable storage to rename it.","Для переименования выберите элемент в доступном для записи хранилище."),
+        ("Select a supported archive to extract.","Выберите поддерживаемый архив для извлечения."),
+        ("This folder is empty. Circle goes back.","Папка пуста. Круг — назад."),
+        ("Press Circle to go back.","Нажмите Круг, чтобы вернуться."),
+        ("Circle cancels at a completed operation. Keep both devices connected.","Круг отменяет после завершения текущей операции. Не отключайте устройства."),
+        ("Archive created","Архив создан"),("Archive extracted","Архив извлечён"),
+        ("Archive operation cancelled","Операция с архивом отменена"),("Archive operation failed","Ошибка операции с архивом"),
+        ("Archive password","Пароль архива"),("Archive format","Формат архива"),("Archive name","Имя архива"),
+        ("Compression level","Уровень сжатия"),("Output folder","Папка назначения"),("Output storage","Хранилище назначения"),
+        ("Wrong password. Try again","Неверный пароль. Повторите попытку"),
+        ("Enter a valid archive name.","Введите допустимое имя архива."),
+        ("Enter a valid, shorter archive name.","Введите допустимое более короткое имя архива."),
+        ("The archive is damaged or contains unsafe entries.","Архив повреждён или содержит небезопасные элементы."),
+        ("This archive's encryption method is unsupported.","Метод шифрования этого архива не поддерживается."),
+        ("There is not enough free storage.","Недостаточно свободного места."),
+        ("Select a file or folder first.","Сначала выберите файл или папку."),
+        ("Select an item to rename.","Выберите элемент для переименования."),
+        ("A destination name already exists.","Элемент с таким именем уже существует."),
+        ("A file or folder already uses this name.","Файл или папка с таким именем уже существует."),
+        ("Folder created.","Папка создана."),("Folder refreshed.","Папка обновлена."),
+        ("Could not open this folder","Не удалось открыть эту папку"),("Could not open file","Не удалось открыть файл"),
+        ("Could not create folder. Check storage access and free space.","Не удалось создать папку. Проверьте доступ и свободное место."),
+        ("Could not open that folder. Check storage access.","Не удалось открыть папку. Проверьте доступ к хранилищу."),
+        ("Could not sort this folder. Refresh and retry.","Не удалось отсортировать папку. Обновите и повторите."),
+        ("Refresh failed. Check the device and retry.","Не удалось обновить. Проверьте устройство и повторите."),
+        ("Refreshing connected devices...","Обновление подключённых устройств..."),
+        ("Unlock your phone and choose File Transfer.","Разблокируйте телефон и выберите «Передача файлов»."),
+        ("Phone unavailable. Unlock it, select File Transfer and reopen the device.","Телефон недоступен. Разблокируйте его, выберите «Передача файлов» и откройте устройство снова."),
+        ("Phone disconnected. Copy or cut an item again after reconnecting.","Телефон отключён. После подключения снова скопируйте или вырежьте элемент."),
+        ("USB drive disconnected. Switched to internal storage.","USB-накопитель отключён. Переключено на внутреннюю память."),
+        ("USB drive unavailable. Switched to internal storage.","USB-накопитель недоступен. Переключено на внутреннюю память."),
+        ("No internet connection","Нет подключения к интернету"),("Storage is full.","Хранилище заполнено."),
+        ("Storage unavailable","Хранилище недоступно"),("Insufficient storage space","Недостаточно места в хранилище"),
+        ("Not enough PS4 storage for installation. Source PKG preserved.","Недостаточно места на PS4 для установки. Исходный PKG сохранён."),
+        ("Installation successful","Установка завершена успешно"),
+        ("Installation cancelled. Source PKG preserved.","Установка отменена. Исходный PKG сохранён."),
+        ("Installation failed. Source PKG preserved; check PS4 Notifications.","Не удалось установить. Исходный PKG сохранён; проверьте уведомления PS4."),
+        ("PKG installed successfully.","PKG успешно установлен."),("Package installed successfully.","Пакет успешно установлен."),
+        ("Direct Install completed.","Прямая установка завершена."),
+        ("Direct Install stopped. Check the package and PS4 Notifications.","Прямая установка остановлена. Проверьте пакет и уведомления PS4."),
+        ("Defaults restored","Настройки сброшены"),("Defaults could not be saved","Не удалось сохранить настройки"),
+        ("Default settings restored.","Настройки по умолчанию восстановлены."),
+        ("Your app settings have been restored.\nThe changes have been saved.","Настройки приложения восстановлены.\nИзменения сохранены."),
+        ("Default settings are active for this session.\nCheck storage access and try again.","Настройки по умолчанию действуют в этом сеансе.\nПроверьте доступ к хранилищу и повторите попытку."),
+        ("Default settings have been saved.\nRefresh the folder to update its order.","Настройки по умолчанию сохранены.\nОбновите папку, чтобы изменить порядок."),
+        ("Defaults saved. Refresh the folder to update its order.","Настройки сохранены. Обновите папку, чтобы применить порядок."),
+        ("Choice applied, but preferences could not be saved. Check storage access.","Выбор применён, но настройки не сохранены. Проверьте доступ к хранилищу."),
+        ("Preferences unavailable; using defaults. Change an option to save new choices.\n","Настройки недоступны; используются значения по умолчанию. Измените параметр, чтобы сохранить выбор.\n"),
+        ("Could not check for updates.\nCheck your connection and the Firebase release configuration.","Не удалось проверить обновления.\nПроверьте подключение и настройки Firebase."),
+        ("The update connection is busy.\nTry again after the current transfer finishes.","Подключение обновления занято.\nПовторите попытку после завершения передачи."),
+        ("Update download cancelled.\nThe app will open normally.","Загрузка обновления отменена.\nПриложение откроется в обычном режиме."),
+        ("The update could not be downloaded or verified.\n\nCheck the connection and available storage.\nThe app will open normally.","Не удалось загрузить или проверить обновление.\n\nПроверьте подключение и свободное место.\nПриложение откроется в обычном режиме."),
+        ("Copy from phone, then install.","Скопируйте с телефона, затем установите."),
+        ("Copy the PKG to internal storage, then install it.","Сначала скопируйте PKG во внутреннюю память, затем установите."),
+        ("Install directly from phone.","Установить прямо с телефона."),
+        ("Install without an extra PKG copy on internal storage.","Установка без дополнительного копирования PKG во внутреннюю память."),
+        ("Install this package?","Установить этот пакет?"),("Confirm package installation.","Подтвердите установку пакета."),
+        ("The source PKG stays on your device.","Исходный PKG останется на вашем устройстве."),
+        ("The saved package stays available until installation finishes.","Сохранённый пакет останется доступен до завершения установки."),
+        ("Existing files are preserved. Every copied file is verified.","Существующие файлы сохраняются. Каждый скопированный файл проверяется."),
+        ("Items are removed from the source after their copies verify.","Элементы удаляются из источника только после проверки копий."),
+        ("This permanently deletes the selected files and folders.\nCircle returns to the selection.","Выбранные файлы и папки будут удалены навсегда.\nКруг — вернуться к выбору."),
+        ("There is no recycle bin. Verify your selection before continuing.","Корзины нет. Проверьте выбранные элементы перед продолжением."),
+        ("This file will be deleted permanently.","Этот файл будет удалён навсегда."),
+        ("The folder and all its contents will be deleted.","Папка и всё её содержимое будут удалены."),
+        ("Cross","X"),("Circle","Круг"),("Triangle","Треугольник"),("Square","Квадрат"),
+        ("D-pad","Крестовина"),("Update","Обновить")
+    ]
+
+    table = "static const struct {const char *en,*ru;} ui_translations[]={\n"
+    table += "".join(f"    {{{json.dumps(en, ensure_ascii=False)},{json.dumps(ru, ensure_ascii=False)}}},\n" for en, ru in pairs)
+    table += "};\n"
+    replace_once(
+        "src/ps4/ui_draw.c",
+        "static int theme=PSMTP_THEME_CLASSIC;\n",
+        "static int theme=PSMTP_THEME_CLASSIC;\n"
+        "static int ui_language=PSMTP_LANGUAGE_ENGLISH;\n" + table +
+        "void ui_draw_language(int choice){ui_language=choice>=PSMTP_LANGUAGE_ENGLISH && choice<PSMTP_LANGUAGE_COUNT?choice:PSMTP_LANGUAGE_ENGLISH;}\n"
+        "const char *ui_translate(const char *text){\n"
+        "    if(!text || ui_language!=PSMTP_LANGUAGE_RUSSIAN)return text;\n"
+        "    for(size_t i=0;i<sizeof(ui_translations)/sizeof(ui_translations[0]);++i)\n"
+        "        if(!strcmp(text,ui_translations[i].en))return ui_translations[i].ru;\n"
+        "    return text;\n"
+        "}\n"
+    )
+    replace_once(
+        "src/ps4/ui_draw.c",
+        'void ui_text(int x,int y,int px,int width,const char *s,uint32_t c) {psmtp_font_draw(pixels,x,y,px,width,s?s:"",c);}\n'
+        'void ui_center(int x,int y,int px,int width,const char *s,uint32_t c) {int text=psmtp_font_width(s,px);ui_text(x+(text<width?(width-text)/2:0),y,px,width,s,c);}',
+        'void ui_text(int x,int y,int px,int width,const char *s,uint32_t c) {psmtp_font_draw(pixels,x,y,px,width,ui_translate(s?s:""),c);}\n'
+        'void ui_center(int x,int y,int px,int width,const char *s,uint32_t c) {const char *shown=ui_translate(s?s:"");int text=psmtp_font_width(shown,px);ui_text(x+(text<width?(width-text)/2:0),y,px,width,shown,c);}'
+    )
+    replace_once("src/ps4/console_render.c",
+                 "char copy[512];size_t n=0;int line=0;if(!s) return;",
+                 "char copy[512];size_t n=0;int line=0;if(!s) return;s=ui_translate(s);")
+    replace_once("src/ps4/console_render.c",
+                 "char line[256];size_t used=0;int row=0;\n    while(*text",
+                 "char line[256];size_t used=0;int row=0;text=ui_translate(text);\n    while(*text")
+
+    replace_once("src/ps4/system_dialog.c",
+                 '#include "system_dialog.h"\n#include "psmtp/mtp.h"',
+                 '#include "system_dialog.h"\n#include "ui_draw.h"\n#include "psmtp/mtp.h"')
+    replace_once("src/ps4/system_dialog.c",
+                 "if(!message || strlen(message)>=512 || dialog)return MTP_STATE;if(pump && pump(user))return MTP_CANCELLED;",
+                 "if(!message || dialog)return MTP_STATE;message=ui_translate(message);if(strlen(message)>=512)return MTP_LIMIT;if(pump && pump(user))return MTP_CANCELLED;")
+    replace_once("src/ps4/system_dialog.c",
+                 'dialog->buttons.first="Update";dialog->buttons.second="Cancel";',
+                 'dialog->buttons.first=ui_translate("Update");dialog->buttons.second=ui_translate("Cancel");')
+    replace_once("src/ps4/notify.c",
+                 '#include "notify.h"\n#include "psmtp/mtp.h"',
+                 '#include "notify.h"\n#include "ui_draw.h"\n#include "psmtp/mtp.h"')
+    replace_once("src/ps4/notify.c",
+                 "if(!text || !*text)return MTP_STATE;n=strlen(text);",
+                 "if(!text || !*text)return MTP_STATE;text=ui_translate(text);n=strlen(text);")
+
+# Bundle the exact changed source files so they can also be saved separately.
+changed = [
+    "src/ps4/preferences.h", "src/ps4/preferences.c",
+    "src/ps4/console_render.h", "src/ps4/console_render.c",
+    "src/ps4/main.c", "src/ps4/ui_draw.h", "src/ps4/ui_draw.c",
+    "src/ps4/system_dialog.c", "src/ps4/notify.c"
+]
+source_zip = ROOT / "russian-source-files.zip"
+with zipfile.ZipFile(source_zip, "w", zipfile.ZIP_DEFLATED) as archive:
+    for relative in changed:
+        archive.write(ROOT / relative, relative)
+
+print("Russian localization applied.")
+print("Updated files:", len(changed))
+print("Translation entries:", len(pairs))
+print("Source archive:", source_zip.name)
