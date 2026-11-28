@@ -6,7 +6,7 @@
 # WITHOUT ANY WARRANTY; see LICENSE.
 # Historical MIT permissions/notices: LICENSES/MIT-legacy.txt.
 
-"""Build PS MTP Explorer with the installed OpenOrbis SDK.
+"""Build VantaLink Explorer with the installed OpenOrbis SDK.
 
 No Sony SDK, kernel patch, device connection or deployment is performed.
 """
@@ -335,7 +335,7 @@ def package(sdk, output, run, report, archive_notices):
         'APP_TYPE': ('Integer',4,'1'), 'APP_VER': ('Utf8',8,package_version()),
         'ATTRIBUTE': ('Integer',4,str(COMMON_DIALOG_ATTRIBUTE)), 'CATEGORY': ('Utf8',4,'gd'),
         'CONTENT_ID': ('Utf8',48,CONTENT_ID), 'DOWNLOAD_DATA_SIZE': ('Integer',4,'0'),
-        'SYSTEM_VER': ('Integer',4,'0'), 'TITLE': ('Utf8',128,'PS MTP Explorer'),
+        'SYSTEM_VER': ('Integer',4,'0'), 'TITLE': ('Utf8',128,'VantaLink Explorer'),
         'TITLE_ID': ('Utf8',12,TITLE_ID), 'VERSION': ('Utf8',8,package_version())}
     for key,(kind,cap,value) in fields.items():
         run('SFO '+key,[pkgtool,'sfo_setentry',sfo,key,'--type',kind,'--maxsize',str(cap),'--value',value])

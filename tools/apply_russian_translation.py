@@ -335,7 +335,7 @@ if "PSMTP_LANGUAGE_RUSSIAN" not in (
         ("Software update","Обновление программы"),
         ("Downloading update","Загрузка обновления"),
         ("The app will open normally if no update is available.","Если обновление не найдено, приложение откроется обычно."),
-        ("Check Firebase for a newer version of PS MTP Explorer.","Проверить наличие новой версии PS MTP Explorer."),
+        ("Check Firebase for a newer version of VantaLink Explorer.","Проверить наличие новой версии VantaLink Explorer."),
         ("The verified PKG will be saved in /data/pkg.","Проверенный PKG будет сохранён в /data/pkg."),
         ("Changes could not be saved. Check storage access.","Не удалось сохранить изменения. Проверьте доступ к хранилищу."),
         ("Your choices are saved for the next launch.","Настройки сохраняются для следующего запуска."),
