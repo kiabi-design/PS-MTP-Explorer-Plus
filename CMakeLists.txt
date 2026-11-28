@@ -1,4 +1,4 @@
-# PS MTP Explorer
+# VantaLink Explorer
 # Original Author: nueex
 # Copyright (C) 2026 nueex
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -7,7 +7,7 @@
 # Historical MIT permissions/notices: LICENSES/MIT-legacy.txt.
 
 cmake_minimum_required(VERSION 3.16)
-project(ps_mtp_explorer VERSION 3.0 LANGUAGES C)
+project(vantalink_explorer VERSION 3.0 LANGUAGES C)
 set(CMAKE_C_STANDARD 99)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)

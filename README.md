@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="assets/icon.png" alt="PS MTP Explorer icon" width="128">
+  <img src="assets/icon.png" alt="VantaLink Explorer icon" width="128">
 </p>
 
-<h1 align="center">PS MTP Explorer</h1>
+<h1 align="center">VantaLink Explorer</h1>
 <p align="center"><strong>Your phone. Your USB drive. Your PS4. One file explorer.</strong><br>by nueex</p>
 
-> **Project summary:** ps-mtp-explorer is a PS4 homebrew utility by nueex for direct Android to PS4 USB file transfers, with support for direct PKG installation. Browse your phone over MTP, move files between phone, USB drive and internal HDD, and install packages without a PC, FTP server or local network setup.
+> **Project summary:** VantaLink Explorer is an independently branded PS4 homebrew utility for direct Android to PS4 USB file transfers, with support for direct PKG installation. Browse your phone over MTP, move files between phone, USB drive and internal HDD, and install packages without a PC, FTP server or local network setup.
 
 <p align="center">
   <a href="https://github.com/nueex/ps-mtp-explorer/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/nueex/ps-mtp-explorer?style=for-the-badge&color=8b5cf6"></a>
@@ -25,6 +25,8 @@
 </p>
 
 ---
+
+**VantaLink identity:** black PS4-style interface, electric-blue focus accents, and a custom V emblem. The original PS4 title ID is retained so upgrades remain associated with the existing installation.
 
 ## Everything in one place
 
@@ -49,26 +51,26 @@
 
 ## Interface & themes
 
-PS MTP Explorer 3.0 includes **Light** (default), **Dark**, and **Classic** themes selectable in **Settings → Theme**.
+VantaLink Explorer 3.0 includes **Light** (default), **Dark**, and **Classic** themes selectable in **Settings → Theme**.
 
 <p align="center">
-  <img src="assets/explorer.png" alt="PS MTP Explorer 3.0 — Light theme" width="960"><br>
+  <img src="assets/explorer.png" alt="VantaLink Explorer 3.0 — Light theme" width="960"><br>
   <sub><strong>Light theme</strong> (default) — interface preview rendered from v3.0 using sample files.</sub>
 </p>
 
 | Dark theme | Classic theme |
 | :---: | :---: |
-| ![PS MTP Explorer 3.0 — Dark theme](assets/explorer-dark.png) | ![PS MTP Explorer 3.0 — Classic theme](assets/explorer-classic.png) |
+| ![VantaLink Explorer 3.0 — Dark theme](assets/explorer-dark.png) | ![VantaLink Explorer 3.0 — Classic theme](assets/explorer-classic.png) |
 
 ## JetBird companion app
 
-For **Direct Download** and **Parallel PKG Installation**, pair PS MTP Explorer 3.0 with **[JetBird](https://github.com/nueex/jetbird)** — the official open-source Android companion app by nueex. JetBird combines a multi-part download manager and built-in ad-blocking browser with direct **USB Transfer**, **Wireless Transfer** (QR code and 6-digit pairing over certificate-pinned TLS), and console-side **Direct PS4 Download** straight to your PS4.
+For **Direct Download** and **Parallel PKG Installation**, pair VantaLink Explorer 3.0 with **[JetBird](https://github.com/nueex/jetbird)** — the official open-source Android companion app by nueex. JetBird combines a multi-part download manager and built-in ad-blocking browser with direct **USB Transfer**, **Wireless Transfer** (QR code and 6-digit pairing over certificate-pinned TLS), and console-side **Direct PS4 Download** straight to your PS4.
 
 - **Download & source code:** [github.com/nueex/jetbird](https://github.com/nueex/jetbird)
 
 ## Hardware safety
 
-PS MTP Explorer uses standard USB data transfers and is electrically safe under normal operating conditions. Read the [Hardware Safety & Electrical Analysis](HARDWARE_SAFETY.md) for clear answers about fast-charging phones, the Southbridge, large transfers, and safe cables.
+VantaLink Explorer uses standard USB data transfers and is electrically safe under normal operating conditions. Read the [Hardware Safety & Electrical Analysis](HARDWARE_SAFETY.md) for clear answers about fast-charging phones, the Southbridge, large transfers, and safe cables.
 
 ## Getting started
 
@@ -83,12 +85,12 @@ PS MTP Explorer uses standard USB data transfers and is electrically safe under 
 
 ### Install and open
 
-Build **PS MTP Explorer 3.0** using the [build instructions](BUILD.md), then install the PKG using GoldHEN's package installer. Close PS MTP Explorer before installing. The title ID is `NUEX00001`, and the PS4 `APP_VER` and `VERSION` fields are both `03.00`. [Published releases](https://github.com/nueex/ps-mtp-explorer/releases)
+Build **VantaLink Explorer 3.0** using the [build instructions](BUILD.md), then install the PKG using GoldHEN's package installer. Close VantaLink Explorer before installing. The title ID is `NUEX00001`, and the PS4 `APP_VER` and `VERSION` fields are both `03.00`. [Published releases](https://github.com/nueex/ps-mtp-explorer/releases)
 
 Then:
 
 1. **Connect your phone via USB.** Unlock it and select File Transfer / MTP.
-2. **Launch PS MTP Explorer.** Choose your phone, USB drive or internal storage.
+2. **Launch VantaLink Explorer.** Choose your phone, USB drive or internal storage.
 3. **Manage files or install PKGs.** Browse folders, copy or move files, or select a package to install.
 
 ## Copy or move files
@@ -176,7 +178,7 @@ The application source and build scripts are included in this repository; follow
 
 ## Support / Donate
 
-If PS MTP Explorer makes managing your PS4 easier, you can support development on Ko-fi. Thank you for helping the project continue.
+If VantaLink Explorer makes managing your PS4 easier, you can support development on Ko-fi. Thank you for helping the project continue.
 
 [![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/S6S01X1LYP)
 
@@ -188,7 +190,7 @@ If PS MTP Explorer makes managing your PS4 easier, you can support development o
 
 Additional libjbc contributor: **LightningMods**, for upstream Sony credential/capability handling.
 
-See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) and the third-party materials attached to the release for component notices. PS MTP Explorer is an independent homebrew project and is not affiliated with Sony Interactive Entertainment.
+See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) and the third-party materials attached to the release for component notices. VantaLink Explorer is an independent homebrew project and is not affiliated with Sony Interactive Entertainment.
 
 ## License and scope
 
@@ -202,5 +204,5 @@ Previously MIT-licensed versions and material retain their original permissions.
 
 ---
 
-<p align="center"><strong>GoldHEN file manager | PS4 MTP transfer | Android to PS4 USB | Direct PKG installation</strong><br>PS MTP Explorer by nueex</p>
+<p align="center"><strong>GoldHEN file manager | PS4 MTP transfer | Android to PS4 USB | Direct PKG installation</strong><br>VantaLink Explorer by nueex</p>
 

@@ -1,4 +1,4 @@
-# Build PS MTP Explorer
+# Build VantaLink Explorer
 
 The repository includes the source, libjbc integration, fonts, and artwork
 for version **3.0**, with title ID `NUEX00001` and PS4 SFO version `03.00`.
@@ -32,8 +32,8 @@ folders, or previous build output is required to compile the application.
 ## Clone and install the SDK
 
 ```sh
-git clone https://github.com/nueex/ps-mtp-explorer.git
-cd ps-mtp-explorer
+git clone https://github.com/kiabi-design/PS-MTP-Explorer-Plus.git
+cd PS-MTP-Explorer-Plus
 python tools/bootstrap_openorbis.py
 ```
 
