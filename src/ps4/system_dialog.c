@@ -1,5 +1,6 @@
 /* Copyright (C) 2026 nueex. SPDX-License-Identifier: GPL-3.0-or-later */
 #include "system_dialog.h"
+#include "ui_draw.h"
 #include "psmtp/mtp.h"
 #include <stdlib.h>
 #include <stdint.h>
@@ -49,7 +50,7 @@ int psmtp_system_dialog_shutdown(FILE *log){int32_t rc=0;if(!dialog)return 0;
 }
 int psmtp_system_dialog(const char *message,int update,int (*pump)(void *),void *user,FILE *log){
     int rc,running=0;unsigned startup=0;dialog_result result={0};
-    if(!message || strlen(message)>=512 || dialog)return MTP_STATE;if(pump && pump(user))return MTP_CANCELLED;
+    if(!message || dialog)return MTP_STATE;message=ui_translate(message);if(strlen(message)>=512)return MTP_LIMIT;if(pump && pump(user))return MTP_CANCELLED;
     dialog=calloc(1,sizeof(*dialog));if(!dialog)return MTP_MEMORY;
     rc=dialog_load(dialog);if(rc)goto done;
     rc=dialog->common_init();if(rc)goto done;rc=dialog->init();if(rc)goto done;dialog->initialized=1;
@@ -57,7 +58,7 @@ int psmtp_system_dialog(const char *message,int update,int (*pump)(void *),void 
     dialog->parameter.base.magic=(uint32_t)(UINT32_C(0xc0d1a109)+(uintptr_t)&dialog->parameter.base);
     dialog->parameter.size=sizeof(dialog_parameter);dialog->parameter.mode=1;dialog->parameter.user=&dialog->user;
     dialog->user.text=dialog->text;dialog->user.type=update?9:0;
-    if(update){dialog->buttons.first="Update";dialog->buttons.second="Cancel";dialog->user.buttons=&dialog->buttons;}
+    if(update){dialog->buttons.first=ui_translate("Update");dialog->buttons.second=ui_translate("Cancel");dialog->user.buttons=&dialog->buttons;}
     rc=dialog->open(&dialog->parameter);if(log)fprintf(log,"stage=update-native-dialog update=%d native=0x%08x\n",update,(unsigned)rc);if(rc)goto done;dialog->started=1;
     for(;;){int state=dialog->status();
         if(state==3){rc=dialog->result(&result);dialog->started=0;if(!rc)rc=!result.result && result.button==1?1:0;else rc=MTP_IO;break;}

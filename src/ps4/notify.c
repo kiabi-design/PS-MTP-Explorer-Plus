@@ -1,5 +1,6 @@
 /* Copyright (C) 2026 nueex. SPDX-License-Identifier: GPL-3.0-or-later */
 #include "notify.h"
+#include "ui_draw.h"
 #include "psmtp/mtp.h"
 #include <stdint.h>
 #include <stddef.h>
@@ -17,7 +18,7 @@ typedef struct {
 typedef char notification_abi[(sizeof(notification)==3120 && offsetof(notification,text)==45)?1:-1];
 int psmtp_notify(const char *text,FILE *log){
     notification request;size_t n;int32_t rc;
-    if(!text || !*text)return MTP_STATE;n=strlen(text);if(n>=sizeof(request.text))return MTP_LIMIT;
+    if(!text || !*text)return MTP_STATE;text=ui_translate(text);n=strlen(text);if(n>=sizeof(request.text))return MTP_LIMIT;
     memset(&request,0,sizeof(request));request.target=-1;memcpy(request.text,text,n+1);
     rc=sceKernelSendNotificationRequest(0,(void *)&request,sizeof(request),0);
     /* Notification failure never cancels an otherwise valid operation. Do not

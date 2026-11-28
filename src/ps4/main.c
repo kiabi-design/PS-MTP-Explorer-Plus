@@ -48,6 +48,7 @@
 #include "update_client.h"
 #include "system_dialog.h"
 #include "preferences.h"
+#include "ui_draw.h"
 #include "notify.h"
 #include "ime.h"
 #include "release_config.h"
@@ -97,7 +98,7 @@ static struct {
     unsigned usb_mask;
     int drawer,exit_requested,refresh_requested,switch_requested,initial_launch;
     int list_view,drawer_settings,open_requested,progress_hidden,install_mode,direct_download;
-    int toolbar_focus,sort_mode,preview_pause,settings_open,settings_index,theme;
+    int toolbar_focus,sort_mode,preview_pause,settings_open,settings_index,theme,language;
     psmtp_preferences preferences;int preferences_ready,preferences_unsaved;
     psmtp_location target,paste_location;
     psmtp_op_ref clipboard;int clipboard_active,clipboard_cut,paste_pending;
@@ -164,13 +165,13 @@ static int usb_progress_pending(void){
 static void load_preferences(void){
     psmtp_preferences p;int rc=psmtp_preferences_load(&p,app.stream);
     app.preferences=p;app.preferences_ready=1;app.preferences_unsaved=0;
-    app.list_view=p.list_view;app.sort_mode=p.sort_mode;psmtp_stream_boost_set(p.speed_boost);app.install_mode=p.install_mode;app.theme=p.theme;app.direct_download=0;
+    app.list_view=p.list_view;app.sort_mode=p.sort_mode;psmtp_stream_boost_set(p.speed_boost);app.install_mode=p.install_mode;app.theme=p.theme;app.language=p.language;ui_draw_language(app.language);app.direct_download=0;
     if(rc)fputs("Preferences unavailable; using defaults. Change an option to save new choices.\n",app.stream);
 }
 static void save_preferences(void){
-    psmtp_preferences p={app.list_view,app.sort_mode,psmtp_stream_boost_get(),app.install_mode,app.theme};
+    psmtp_preferences p={app.list_view,app.sort_mode,psmtp_stream_boost_get(),app.install_mode,app.theme,app.language};
     if(!app.preferences_ready || app.copying || app.shutting_down)return;
-    if(!app.preferences_unsaved && p.list_view==app.preferences.list_view && p.sort_mode==app.preferences.sort_mode && p.speed_boost==app.preferences.speed_boost && p.install_mode==app.preferences.install_mode && p.theme==app.preferences.theme)return;
+    if(!app.preferences_unsaved && p.list_view==app.preferences.list_view && p.sort_mode==app.preferences.sort_mode && p.speed_boost==app.preferences.speed_boost && p.install_mode==app.preferences.install_mode && p.theme==app.preferences.theme && p.language==app.preferences.language)return;
     if(psmtp_preferences_save(&p,app.stream)){
         app.preferences_unsaved=1;snprintf(app.status,sizeof(app.status),"Choice applied, but preferences could not be saved. Check storage access.");
     }else {app.preferences=p;app.preferences_unsaved=0;}
@@ -179,7 +180,7 @@ static void restore_defaults(void){
     psmtp_preferences defaults;int rc=0;
     if(app.copying || app.shutting_down)return;
     psmtp_preferences_defaults(&defaults);app.list_view=defaults.list_view;app.sort_mode=defaults.sort_mode;
-    psmtp_stream_boost_set(defaults.speed_boost);app.install_mode=defaults.install_mode;app.theme=defaults.theme;receiver_mode(0);app.toolbar_focus=0;
+    psmtp_stream_boost_set(defaults.speed_boost);app.install_mode=defaults.install_mode;app.theme=defaults.theme;app.language=defaults.language;ui_draw_language(app.language);receiver_mode(0);app.toolbar_focus=0;
     if(app.phone_current && !app.phone_detached && !app.phone_current->client->poisoned)rc=mtp_nav_sort(app.phone_current,defaults.sort_mode);
     else if(app.local_current)psmtp_local_sort(app.local_current,defaults.sort_mode);
     /* Force a durable default record even if the current values were defaults
@@ -221,7 +222,7 @@ static void draw_ui(const diag_log *log,size_t offset,const char *status,int nam
     if(now && (app.direct_download || app.usb_receiver_running))usb_receiver_tick(now);
     if(panel) visible=*panel;else visible.view=app.view;
     visible.settings_context=app.settings_open;visible.settings_index=app.settings_index;
-    visible.theme=app.theme;
+    visible.theme=app.theme;visible.language=app.language;ui_draw_language(app.language);
     visible.locations=&app.locations;visible.drawer_focus=app.drawer;
     visible.preferences_unsaved=app.preferences_unsaved;visible.speed_boost=psmtp_stream_boost_get();visible.install_mode=app.install_mode;visible.direct_download=app.direct_download;visible.list_view=app.list_view;visible.drawer_settings=app.drawer_settings;
     if(app.direct_download && app.usb_receiver_running){
@@ -867,7 +868,7 @@ static void installation_mode_picker(void){psmtp_console_selection s={0};s.view=
     }(void)psmtp_screen_buttons();
 }
 static void explorer_menu(int settings) {
-    psmtp_console_selection menu={.theme_choice=app.theme};uint32_t buttons;if(app.copying)return;menu.view=settings?PSMTP_VIEW_SETTINGS:PSMTP_VIEW_MENU;(void)psmtp_screen_buttons();
+    psmtp_console_selection menu={.theme_choice=app.theme,.language_choice=app.language};uint32_t buttons;if(app.copying)return;menu.view=settings?PSMTP_VIEW_SETTINGS:PSMTP_VIEW_MENU;(void)psmtp_screen_buttons();
     if(settings){app.settings_open=1;app.settings_index=0;}
     for(;;) {
         size_t count=settings?PSMTP_SETTINGS_COUNT:app.multi_mode?PSMTP_BATCH_COUNT:PSMTP_MENU_COUNT;
@@ -889,9 +890,14 @@ static void explorer_menu(int settings) {
         }
         if(settings)app.settings_index=(int)menu.index;
         if(menu.index!=PSMTP_SETTINGS_THEME)menu.theme_choice=app.theme;
+        if(menu.index!=PSMTP_SETTINGS_LANGUAGE)menu.language_choice=app.language;
         if(settings && menu.index==PSMTP_SETTINGS_THEME && (buttons&(ORBIS_PAD_BUTTON_LEFT|ORBIS_PAD_BUTTON_RIGHT))){
             int offset=buttons&ORBIS_PAD_BUTTON_LEFT?-1:1;
             menu.theme_choice=(menu.theme_choice+offset+PSMTP_THEME_COUNT)%PSMTP_THEME_COUNT;
+        }
+        if(settings && menu.index==PSMTP_SETTINGS_LANGUAGE && (buttons&(ORBIS_PAD_BUTTON_LEFT|ORBIS_PAD_BUTTON_RIGHT))){
+            int offset=buttons&ORBIS_PAD_BUTTON_LEFT?-1:1;
+            menu.language_choice=(menu.language_choice+offset+PSMTP_LANGUAGE_COUNT)%PSMTP_LANGUAGE_COUNT;
         }
         if(settings && menu.index==PSMTP_SETTINGS_INSTALL && (buttons&(ORBIS_PAD_BUTTON_LEFT|ORBIS_PAD_BUTTON_RIGHT))){
             app.install_mode=1-app.install_mode;save_preferences();
@@ -906,6 +912,7 @@ static void explorer_menu(int settings) {
                 if(settings && menu.index==PSMTP_SETTINGS_RESET){restore_defaults();continue;}
                 if(settings && menu.index==PSMTP_SETTINGS_INSTALL){installation_mode_picker();continue;}
                 if(settings && menu.index==PSMTP_SETTINGS_THEME){app.theme=menu.theme_choice;save_preferences();continue;}
+                if(settings && menu.index==PSMTP_SETTINGS_LANGUAGE){app.language=menu.language_choice;ui_draw_language(app.language);save_preferences();continue;}
                 if(settings && menu.index==PSMTP_SETTINGS_UPDATE){
 #ifndef PSMTP_TEST_EXPLORER
                     check_for_updates(1);

@@ -43,7 +43,7 @@ static void chevron(int x,int y,int down,uint32_t c) {
     else {ui_line(x,y,x+7,y+8,2,c,255);ui_line(x+7,y+8,x,y+16,2,c,255);}
 }
 static void text_lines(int x,int y,int size,int width,int lines,const char *s,uint32_t color) {
-    char copy[512];size_t n=0;int line=0;if(!s) return;
+    char copy[512];size_t n=0;int line=0;if(!s) return;s=ui_translate(s);
     while(*s && line<lines) {
         size_t next=1;unsigned char c=(unsigned char)*s;
         if((c&0xe0)==0xc0)next=2;else if((c&0xf0)==0xe0)next=3;else if((c&0xf8)==0xf0)next=4;
@@ -465,7 +465,7 @@ static void compression_overlay(void){
 }
 /* Settings paragraphs wrap at words; measure with the actual embedded font. */
 static void settings_copy(int x,int y,int size,int width,int maximum,const char *text,uint32_t color){
-    char line[256];size_t used=0;int row=0;
+    char line[256];size_t used=0;int row=0;text=ui_translate(text);
     while(*text && row<maximum){const char *end;size_t n;while(*text==' ')++text;if(!*text)break;end=strchr(text,' ');n=end?(size_t)(end-text):strlen(text);
         if(used+n+2>=sizeof(line))break;
         if(used)line[used]=' ';memcpy(line+used+(used?1:0),text,n);line[used+(used?1:0)+n]=0;
@@ -506,14 +506,15 @@ static void settings_qr(const unsigned char *data){
 }
 
 static void settings_page(const char *status){
-    static const char *const labels[]={"Speed Boost","Installation Mode","Theme","Direct Download","Transfer Mode","Check for Updates","Restore Default"};
+    static const char *const labels[]={"Speed Boost","Installation Mode","Theme","Language","Direct Download","Transfer Mode","Check for Updates","Restore Default"};
     static const char *const themes[PSMTP_THEME_COUNT]={"Light","Dark","Classic","Glass"};
+    static const char *const languages[PSMTP_LANGUAGE_COUNT]={"English","Русский"};
     size_t selected=panel->index;(void)status;
     ui_art(UI_SETTINGS,80,160,42,42,WHITE);ui_text(146,154,38,1550,"Settings",WHITE);
     int row=0;
     for(int i=0;i<PSMTP_SETTINGS_COUNT;++i){
         if(i==PSMTP_SETTINGS_DOWNLOAD_MODE && !panel->direct_download)continue;
-        int y=256+row++*92,chosen=selected==(size_t)i;
+        int y=236+row++*84,chosen=selected==(size_t)i;
         ui_box(80,y,1050,83,13,chosen?RGB(49,44,48):RGB(31,28,31),chosen?WHITE:LINE,chosen?4:2);
         ui_text(111,y+26,31,650,labels[i],chosen?WHITE:MUTED);
         if(i==PSMTP_SETTINGS_SPEED){
@@ -537,6 +538,15 @@ static void settings_page(const char *status){
                 ui_center(x,y+27,25,88,themes[option],active_theme || focused?WHITE:MUTED);
             }
         }
+        if(i==PSMTP_SETTINGS_LANGUAGE){
+            for(int option=0;option<PSMTP_LANGUAGE_COUNT;++option){
+                int x=842+option*150;
+                int active_language=option==panel->language;
+                int focused=chosen && option==panel->language_choice;
+                if(active_language || focused)ui_box(x,y+22,138,46,6,active_language?RGB(58,55,60):0,focused?WHITE:LINE,focused?3:1);
+                ui_center(x,y+27,25,138,languages[option],active_language || focused?WHITE:MUTED);
+            }
+        }
         if(i==PSMTP_SETTINGS_INSTALL || i==PSMTP_SETTINGS_DOWNLOAD_MODE){
             ui_arrow(799,y+29,0,WHITE);ui_arrow(1070,y+29,1,WHITE);
             const char *mode=i==PSMTP_SETTINGS_INSTALL?(panel->install_mode?"From Phone":"Fast (Default)"):
@@ -549,6 +559,8 @@ static void settings_page(const char *status){
     if(selected==PSMTP_SETTINGS_RESET){settings_copy(1242,362,28,580,3,"Reset your app settings to their original values.",WHITE);
         settings_copy(1242,544,27,580,3,"Changes apply now and are saved. Your files and folders are kept.",MUTED);}
     else if(selected==PSMTP_SETTINGS_THEME){settings_copy(1242,362,28,580,4,"Press Left or Right to highlight a theme. Press Cross to apply it.",WHITE);}
+    else if(selected==PSMTP_SETTINGS_LANGUAGE){settings_copy(1242,362,28,580,4,"Choose the interface language. Press Left or Right to select, then press Cross to apply.",WHITE);
+        settings_copy(1242,544,27,580,3,"The language choice is saved with your other app settings.",MUTED);}
     else if(selected==PSMTP_SETTINGS_UPDATE){settings_copy(1242,362,28,580,4,"Check Firebase for a newer version of PS MTP Explorer.",WHITE);}
     else if(selected==PSMTP_SETTINGS_INSTALL){settings_copy(1242,362,28,580,4,"Choose the method for installing packages. Fast mode is recommended for most setups and is the default.",WHITE);
         settings_copy(1242,543,27,580,5,panel->install_mode?"Direct mode reads the PKG from your phone. Keep networking enabled and your phone connected.":"Fast mode copies phone PKGs to internal storage first, then installs them. Internal and USB sources stay the same.",MUTED);}
@@ -580,11 +592,11 @@ static void settings_page(const char *status){
         settings_copy(1242,544,27,580,4,"If a transfer fails, turn this off. Reconnect your phone, then retry.",MUTED);}
     ui_text(84,912,22,1040,panel->preferences_unsaved?"Changes could not be saved. Check storage access.":"Your choices are saved for the next launch.",MUTED);
     controller(78,979,0,selected==PSMTP_SETTINGS_RESET?"Restore":selected==PSMTP_SETTINGS_INSTALL?"Choose":
-        selected==PSMTP_SETTINGS_THEME?"Apply":selected==PSMTP_SETTINGS_UPDATE?"Check":
+        selected==PSMTP_SETTINGS_THEME || selected==PSMTP_SETTINGS_LANGUAGE?"Apply":selected==PSMTP_SETTINGS_UPDATE?"Check":
         selected==PSMTP_SETTINGS_DOWNLOAD_MODE?(panel->lan_decision==1?"Allow pairing":"Change"):"Toggle");
     controller(282,979,1,"Back");
     usb_receive_indicator();
-    if(selected==PSMTP_SETTINGS_INSTALL || selected==PSMTP_SETTINGS_THEME)controller(456,979,UI_BTN_DPAD,selected==PSMTP_SETTINGS_THEME?"Highlight theme":"Change mode");
+    if(selected==PSMTP_SETTINGS_INSTALL || selected==PSMTP_SETTINGS_THEME || selected==PSMTP_SETTINGS_LANGUAGE)controller(456,979,UI_BTN_DPAD,selected==PSMTP_SETTINGS_THEME?"Highlight theme":selected==PSMTP_SETTINGS_LANGUAGE?"Choose language":"Change mode");
 }
 static void loading_overlay(void) {
     char count[96];ui_shadow(612,398,712,286,13);ui_box(612,398,712,286,13,RGB(29,27,28),RGB(56,51,56),2);ui_text(650,432,29,630,"Reading folder...",WHITE);snprintf(count,sizeof(count),"%" PRIu64 " of %" PRIu64 " items",panel->done,panel->total);ui_text(650,493,26,630,count,MUTED);

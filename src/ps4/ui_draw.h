@@ -22,6 +22,8 @@ enum {UI_BTN_CROSS,UI_BTN_CIRCLE,UI_BTN_TRIANGLE,UI_BTN_SQUARE,UI_BTN_DPAD,UI_BT
 void ui_button(int,int,int,int,uint32_t);
 void ui_draw_begin(uint32_t *);
 void ui_draw_theme(int);
+void ui_draw_language(int);
+const char *ui_translate(const char *);
 uint32_t ui_theme_color(uint32_t);
 void ui_draw_close(void);
 void ui_rect(int,int,int,int,uint32_t);
