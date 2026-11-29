@@ -24,6 +24,7 @@
 #include <inttypes.h>
 #include <time.h>
 #include <stdlib.h>
+#include <math.h>
 #define WHITE ui_theme_color(UI_WHITE)
 #define MUTED ui_theme_color(UI_MUTED)
 #define LINE ui_theme_color(UI_LINE)
@@ -35,7 +36,6 @@ static const mtp_navigator *phone;
 static const psmtp_local_browser *disk;
 static const psmtp_locations *devices;
 static int show_names;
-static int reference_theme(void){return !panel || panel->theme!=PSMTP_THEME_CLASSIC;}
 static const psmtp_location *active(void) {return devices && devices->count?&devices->entries[devices->active]:NULL;}
 static void bytes_text(char *out,size_t cap,uint64_t bytes) {char *p;psmtp_ui_size(out,cap,bytes);p=strstr(out,".0 ");if(p) memmove(p,p+2,strlen(p+2)+1);}
 static void text_lines(int x,int y,int size,int width,int lines,const char *s,uint32_t color) {
@@ -110,57 +110,20 @@ static void footer(int progress,const char *status) {
     if(status && *status) control_hint(78,1040,18,1750,status,MUTED);
 }
 static void header(void) {
-    char clock_text[48],release[128];time_t now;struct tm *clock;
-    snprintf(release,sizeof(release),"v%s",panel && panel->display_version?panel->display_version:PSMTP_VERSION);
-    int version_size=reference_theme()?26:31;
-    ui_art(UI_WORDMARK,64,43,570,48,0);ui_text(651,reference_theme()?54:49,version_size,350,release,MUTED);ui_text(651+psmtp_font_width(release,version_size)+10,54,25,160,"PS4 EDITION",MUTED);ui_art(UI_PLATFORM,1514,48,176,39,0);
+    char clock_text[48];time_t now;struct tm *clock;
+    /* Compact VantaLink mark: electric-blue geometric V. */
+    ui_line(82,48,105,94,7,UI_RGB(0,154,255),255);
+    ui_line(105,94,139,40,7,UI_RGB(0,190,255),255);
+    ui_line(95,74,119,74,4,UI_RGB(80,205,255),255);
+    ui_text(164,47,38,560,"VANTALINK",WHITE);
     if(panel && panel->clock_text) snprintf(clock_text,sizeof(clock_text),"%s",panel->clock_text);
     else {now=time(NULL);clock=localtime(&now);if(clock) {strftime(clock_text,sizeof(clock_text),"%I:%M %p",clock);if(clock_text[0]=='0') memmove(clock_text,clock_text+1,strlen(clock_text));}else strcpy(clock_text,"--:--");}
-    ui_text(1737,47,28,170,clock_text,WHITE);
-    if(panel && panel->clipboard_label) ui_text(1020,54,23,450,panel->clipboard_label,WHITE);
+    ui_text(1690,54,27,170,clock_text,WHITE);
+    ui_rect(0,121,1920,1,RGB(52,58,68));
 }
 static const char *device_name(size_t index){
     const psmtp_location *location=&devices->entries[index];
     return location->kind==PSMTP_LOCATION_INTERNAL?"Internal Storage":location->kind==PSMTP_LOCATION_USB && devices->count<=3?"USB Storage":location->label;
-}
-static int device_height(size_t index,int heights[PSMTP_LOCATION_MAX]){
-    if(!heights[index]){char lines[96][96];unsigned n=psmtp_device_label_lines(device_name(index),lines);heights[index]=n>1?(int)n*33+30:82;}
-    return heights[index];
-}
-static void sidebar(void) {
-    size_t count=devices?devices->count:0,first=0,last=0,i,cursor=devices?(panel && panel->drawer_focus?devices->selected:devices->active):0;
-    int y=164,settings_y,heights[PSMTP_LOCATION_MAX]={0},used=0;
-    if(count>PSMTP_LOCATION_MAX)count=PSMTP_LOCATION_MAX;
-    if(count){
-        if(panel && panel->drawer_settings)cursor=count-1;if(cursor>=count)cursor=count-1;
-        first=cursor;used=device_height(cursor,heights);
-        while(first && cursor-first<5 && used+device_height(first-1,heights)<=636){--first;used+=heights[first];}
-    }
-    for(i=first;i<count && i<first+6;++i) {
-        const psmtp_location *location=&devices->entries[i];char lines[96][96];unsigned line,n;
-        int height=device_height(i,heights),current=!(panel && panel->drawer_focus) && i==devices->active;
-        int focus=panel && panel->drawer_focus && !panel->drawer_settings && i==devices->selected;
-        uint32_t c=current||focus?WHITE:reference_theme()?RGB(176,172,177):RGB(218,211,214);
-        uint32_t icon=current||focus?UI_WHITE:UI_RGB(218,211,214);
-        if(y+height>800)break;
-        if(current || focus){
-            if(reference_theme())ui_box(30,y,307,height,14,0x284c5064u,UI_RGB(245,243,250),4);
-            else ui_box(30,y,307,height,14,RGB(58,55,57),focus?WHITE:RGB(197,190,192),focus?3:2);
-        }
-        if(location->kind==PSMTP_LOCATION_INTERNAL)ui_art(UI_DRIVE,57,y+22,35,35,icon);
-        else if(location->kind==PSMTP_LOCATION_USB)ui_art(UI_USB,59,y+20,31,40,icon);
-        else ui_art(UI_PHONE,59,y+18,32,44,icon);
-        n=psmtp_device_label_lines(device_name(i),lines);
-        for(line=0;line<n;++line)ui_text(124,y+(n==1?23:15)+(int)line*33,26,212,lines[line],c);
-        y+=height;last=i+1;
-    }
-    if(!count)ui_text(48,190,25,280,"Finding devices...",MUTED);
-    settings_y=y+40;ui_rect(46,settings_y-28,289,1,RGB(70,64,67));
-    {int focus=panel && panel->drawer_focus && panel->drawer_settings;uint32_t c=focus?WHITE:reference_theme()?RGB(135,132,137):RGB(218,211,214);
-    if(focus)ui_box(30,settings_y,307,82,14,reference_theme()?0x284c5064u:RGB(58,55,57),WHITE,reference_theme()?4:3);
-    ui_art(UI_SETTINGS,56,settings_y+22,38,38,focus?UI_WHITE:UI_RGB(218,211,214));ui_text(124,settings_y+20,28,210,"Settings",c);}
-    if(first)ui_text(48,132,17,280,"Earlier devices above",MUTED);
-    if(last<count)ui_text(48,settings_y+86,17,280,"More devices below",MUTED);
 }
 static void toolbar(void) {
     char path[512]="";const char *leaf;
@@ -169,13 +132,37 @@ static void toolbar(void) {
     else if(phone && phone->folder_name[0])snprintf(path,sizeof(path),"%s",phone->folder_name);
     else if(disk && disk->path[0] && strcmp(disk->path,disk->root)){leaf=strrchr(disk->path,'/');snprintf(path,sizeof(path),"%s",leaf?leaf+1:disk->path);}
     else if(active())snprintf(path,sizeof(path),"%s",device_name(devices->active));
-    ui_text(94,151,27,1080,path[0]?path:"Choose a storage device",WHITE);
-    ui_rect(94,192,1732,1,RGB(35,48,66));
-    ui_box(1512,137,58,48,5,panel && panel->list_view?RGB(18,25,35):RGB(11,16,24),panel && panel->list_view?RGB(45,174,255):RGB(43,57,75),2);
-    ui_box(1580,137,58,48,5,panel && !panel->list_view?RGB(18,25,35):RGB(11,16,24),panel && !panel->list_view?RGB(45,174,255):RGB(43,57,75),2);
-    {int i;for(i=0;i<3;++i){ui_rect(1527,148+i*9,8,3,WHITE);ui_rect(1541,148+i*9,15,3,WHITE);}ui_rect(1596,148,12,12,WHITE);ui_rect(1614,148,12,12,WHITE);ui_rect(1596,164,12,12,WHITE);ui_rect(1614,164,12,12,WHITE);}
-    {char label[64];snprintf(label,sizeof(label),"Sort: %s",psmtp_ui_sort_label(panel?panel->sort_mode:0));ui_text(1660,148,20,165,label,MUTED);}
-    if(panel && panel->toolbar_focus){int focus=panel->toolbar_focus;ui_box(focus==1?1510:focus==2?1578:1654,133,focus==3?180:62,56,5,0,WHITE,3);}
+    ui_art(UI_HOME,76,145,28,28,0);
+    ui_text(118,147,23,1450,path[0]?path:"Choose a storage device",WHITE);
+    ui_rect(76,190,1768,1,RGB(45,53,65));
+}
+static void blue_folder_icon(int x,int y,int w,int h) {
+    int tab_h=h/5,body_y=y+tab_h/2;
+    ui_box(x+w/10,y+tab_h/2,w*45/100,tab_h,5,UI_RGB(0,139,255),UI_RGB(80,190,255),1);
+    ui_box(x+w/16,body_y,w*14/16,h*3/4,7,UI_RGB(0,91,225),UI_RGB(0,177,255),2);
+    ui_box(x+w/16+4,body_y+5,w*14/16-8,h*3/4-10,5,UI_RGB(0,119,255),0,0);
+    ui_rect(x+w/10,body_y+5,w*13/16,h/13,UI_RGB(66,196,255));
+}
+static void section_nav(void) {
+    static const char *const labels[]={"USB","Internal","Phone","Settings"};
+    static const int icons[]={UI_USB,UI_DRIVE,UI_PHONE,UI_SETTINGS};
+    int active_tab=3;
+    if(devices && devices->count && active()) {
+        if(active()->kind==PSMTP_LOCATION_USB)active_tab=0;
+        else if(active()->kind==PSMTP_LOCATION_INTERNAL)active_tab=1;
+        else active_tab=2;
+    }
+    ui_box(676,795,568,78,39,UI_RGB(7,9,14),UI_RGB(125,142,164),2);
+    ui_box(688+active_tab*137,802,124,64,27,UI_RGB(0,38,92),UI_RGB(0,158,255),2);
+    for(int i=0;i<4;++i) {
+        int x=704+i*137;
+        ui_art(icons[i],x+35,810,34,34,i==active_tab?UI_RGB(50,185,255):UI_RGB(190,200,215));
+        ui_text(x+4,846,16,116,labels[i],i==active_tab?WHITE:MUTED);
+    }
+    ui_box(612,814,54,38,18,UI_RGB(25,29,38),UI_RGB(170,184,201),1);
+    ui_center(612,820,19,54,"L1",WHITE);
+    ui_box(1254,814,54,38,18,UI_RGB(25,29,38),UI_RGB(170,184,201),1);
+    ui_center(1254,820,19,54,"R1",WHITE);
 }
 static size_t item_count(void) {return panel && panel->display_items?panel->display_count:phone?phone->count:disk?disk->count:0;}
 static size_t item_selected(void) {return panel && panel->display_items?panel->display_selected:phone?phone->selected:disk?disk->selected:0;}
@@ -201,60 +188,52 @@ static void multi_highlight(int x,int y,int width,int height,int radius,int focu
         [PSMTP_THEME_CLASSIC]=UI_RGB(132,110,112),[PSMTP_THEME_GLASS]=UI_RGB(91,171,202)
     };
     int theme=panel->theme;
-    if(theme<0 || theme>=PSMTP_THEME_COUNT)theme=PSMTP_THEME_LIGHT;
+    if(theme<0 || theme>=PSMTP_THEME_COUNT)theme=PSMTP_THEME_DARK;
     ui_box(x,y,width,height,radius,fill[theme],focused?WHITE:edge[theme],focused?3:1);
 }
 static void grid_tile(size_t position,int selected,const psmtp_ui_item *item,int marked) {
-    int x=88+(int)(position%6)*290,y=210+(int)(position/6)*164;
-    const int width=274,height=152;char meta[80];
-    if(marked)multi_highlight(x,y,width,height,7,selected);
-    else ui_box(x,y,width,height,7,selected?RGB(10,24,39):RGB(10,13,19),selected?RGB(45,174,255):RGB(39,49,63),selected?4:1);
-    if(selected)ui_box(x+5,y+5,width-10,height-10,5,RGB(8,17,28),RGB(25,83,126),1);
-    if(item->folder)ui_art(UI_FOLDER,x+(width-82)/2,y+13,82,66,0);
-    else if(item->thumbnail>=UI_THUMB_PKG && item->thumbnail<=UI_THUMB_VIDEO)ui_art(item->thumbnail,x+(width-84)/2,y+11,84,66,0);
-    else ui_file_icon(psmtp_ui_file_kind(item->name,0),x+(width-62)/2,y+14,62);
-    {int name_size=psmtp_font_width(item->name,22)<=width-18?22:19;ui_center(x+8,y+87,name_size,width-16,item->name,WHITE);}
-    if(item->folder){if(item->items_known)snprintf(meta,sizeof(meta),"%zu items",item->items);else strcpy(meta,"Folder");}
+    int x=92+(int)(position%6)*290,y=226+(int)(position/6)*176;
+    int width=270,height=154;char meta[80];
+    if(marked)multi_highlight(x,y,width,height,12,selected);
+    else ui_box(x,y,width,height,13,UI_RGB(20,22,27),selected?UI_RGB(0,164,255):UI_RGB(62,69,82),selected?4:2);
+    if(selected) {
+        ui_box(x+5,y+5,width-10,height-10,10,0,UI_RGB(92,203,255),2);
+        ui_box(x+8,y+8,width-16,height-16,8,0,UI_RGB(0,120,255),1);
+    }
+    if(item->folder)blue_folder_icon(x+94,y+13,82,68);
+    else if(item->thumbnail>=UI_THUMB_PKG && item->thumbnail<=UI_THUMB_VIDEO) {
+        int w=item->thumbnail==UI_THUMB_PKG?72:80;
+        ui_art(item->thumbnail,x+(width-w)/2,y+12,w,72,0);
+    } else ui_file_icon(psmtp_ui_file_kind(item->name,0),x+(width-64)/2,y+15,64);
+    ui_center(x,y+92,21,width-8,item->name,WHITE);
+    if(item->folder) {if(item->items_known)snprintf(meta,sizeof(meta),"%zu items",item->items);else strcpy(meta,"Folder");}
     else if(item->unknown)strcpy(meta,"Size unavailable");else bytes_text(meta,sizeof(meta),item->bytes);
-    ui_center(x+8,y+119,17,width-16,meta,MUTED);
+    ui_center(x,y+122,17,width-8,meta,MUTED);
 }
 static void list_row(size_t position,int selected,const psmtp_ui_item *item,int marked) {
-    int y=228+(int)position*39;char size[48];
-    if(marked)multi_highlight(88,y-3,1738,37,4,selected);
-    else if(selected)ui_box(88,y-3,1738,37,4,RGB(10,24,39),RGB(45,174,255),2);
-    ui_file_icon(psmtp_ui_file_kind(item->name,item->folder),108,y+2,27);
-    ui_text(158,y,23,1050,item->name,WHITE);ui_text(1250,y+2,19,220,psmtp_ui_kind(item->name,item->folder),MUTED);
-    if(item->folder)strcpy(size,"--");else if(item->unknown)strcpy(size,"Unavailable");else bytes_text(size,sizeof(size),item->bytes);
-    ui_text(1510,y+2,19,260,size,WHITE);
-}
-static void bottom_navigation(void) {
-    int x=570,y=884,w=780,h=58;int active_kind=active()?active()->kind:-1;
-    ui_shadow(x,y,w,h,28);ui_box(x,y,w,h,28,RGB(8,12,19),RGB(39,55,76),2);
-    ui_box(x+10,y+8,182,42,22,active_kind==PSMTP_LOCATION_USB?RGB(17,42,65):RGB(11,17,26),active_kind==PSMTP_LOCATION_USB?RGB(45,174,255):0,active_kind==PSMTP_LOCATION_USB?2:0);
-    ui_box(x+202,y+8,182,42,22,active_kind==PSMTP_LOCATION_INTERNAL?RGB(17,42,65):RGB(11,17,26),active_kind==PSMTP_LOCATION_INTERNAL?RGB(45,174,255):0,active_kind==PSMTP_LOCATION_INTERNAL?2:0);
-    ui_box(x+394,y+8,182,42,22,active_kind==PSMTP_LOCATION_PHONE?RGB(17,42,65):RGB(11,17,26),active_kind==PSMTP_LOCATION_PHONE?RGB(45,174,255):0,active_kind==PSMTP_LOCATION_PHONE?2:0);
-    ui_art(UI_USB,x+27,y+16,26,27,active_kind==PSMTP_LOCATION_USB?WHITE:MUTED);
-    ui_art(UI_DRIVE,x+218,y+16,27,27,active_kind==PSMTP_LOCATION_INTERNAL?WHITE:MUTED);
-    ui_art(UI_PHONE,x+410,y+15,25,29,active_kind==PSMTP_LOCATION_PHONE?WHITE:MUTED);
-    ui_text(x+62,y+18,18,120,"USB",active_kind==PSMTP_LOCATION_USB?WHITE:MUTED);
-    ui_text(x+254,y+18,18,120,"Internal",active_kind==PSMTP_LOCATION_INTERNAL?WHITE:MUTED);
-    ui_text(x+446,y+18,18,120,"Phone",active_kind==PSMTP_LOCATION_PHONE?WHITE:MUTED);
-    ui_art(UI_SETTINGS,x+615,y+14,30,30,WHITE);ui_text(x+650,y+18,18,105,"Settings",WHITE);
-    ui_button(UI_BTN_L1,510,y+13,31,MUTED);ui_button(UI_BTN_R1,1362,y+13,31,MUTED);
-}
-static void modified_text(const char *value,char *date,size_t date_cap,char *clock,size_t clock_cap) {
-    static const char *months[]={"Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"};int year,month,day,hour,minute;
-    strcpy(date,"Unavailable");clock[0]=0;
-    if(!value || sscanf(value,"%4d%2d%2dT%2d%2d",&year,&month,&day,&hour,&minute)!=5 || month<1 || month>12 || day<1 || day>31 || hour<0 || hour>23 || minute<0 || minute>59) return;
-    snprintf(date,date_cap,"%s %d, %d",months[month-1],day,year);snprintf(clock,clock_cap,"%d:%02d %s",hour%12?hour%12:12,minute,hour>=12?"PM":"AM");
+    int y=266+(int)position*39;char size[48];
+    if(marked)multi_highlight(92,y-3,1736,38,3,selected);
+    else if(selected)ui_box(92,y-3,1736,38,6,UI_RGB(16,35,58),UI_RGB(0,160,255),2);
+    ui_file_icon(psmtp_ui_file_kind(item->name,item->folder),105,y+1,28);ui_text(150,y,25,900,item->name,WHITE);ui_text(1081,y+2,21,160,psmtp_ui_kind(item->name,item->folder),MUTED);
+    if(item->folder)strcpy(size,"--");else if(item->unknown)strcpy(size,"Unavailable");else bytes_text(size,sizeof(size),item->bytes);ui_text(1284,y+2,22,150,size,WHITE);
 }
 static void explorer(const char *status) {
-    size_t count=item_count(),selected=item_selected(),first,i;size_t limit=panel && panel->list_view?16:24;psmtp_ui_item item;
-    toolbar();first=(selected/limit)*limit;
-    if(panel && panel->list_view){ui_text(158,204,18,900,"Name",MUTED);ui_text(1250,204,18,220,"Type",MUTED);ui_text(1510,204,18,260,"Size",MUTED);ui_rect(88,222,1738,1,RGB(35,48,66));}
-    for(i=first;i<count && i<first+limit;++i)if(get_item(i,&item)){if(panel && panel->list_view)list_row(i-first,i==selected,&item,item_marked(i));else grid_tile(i-first,i==selected,&item,item_marked(i));}
-    if(!count){ui_art(UI_FOLDER,900,405,112,91,0);ui_center(360,535,30,1200,disk && disk->error?"Could not open this folder":active()?"This folder is empty":"Choose a storage device",WHITE);control_hint(360,590,23,1200,disk && disk->error?"Check storage access, or choose another device.":active()?"Press Circle to go back.":"Connect a phone or USB drive to begin.",MUTED);}
-    bottom_navigation();footer(panel && panel->transfer_active?2:0,status);
+    size_t count=item_count(),selected=item_selected(),first,limit=panel && panel->list_view?16:18,i;
+    psmtp_ui_item item;toolbar();first=panel && panel->list_view?(selected/limit)*limit:(selected/6>=3?(selected/6-2)*6:0);
+    if(panel && panel->list_view) {
+        ui_text(150,218,20,500,"Name",MUTED);ui_text(1081,218,20,160,"Type",MUTED);ui_text(1284,218,20,150,"Size",MUTED);ui_rect(92,246,1736,1,LINE);
+    }
+    for(i=first;i<count && i<first+limit;++i)if(get_item(i,&item)){
+        if(panel && panel->list_view)list_row(i-first,i==selected,&item,item_marked(i));
+        else grid_tile(i-first,i==selected,&item,item_marked(i));
+    }
+    if(!count) {
+        blue_folder_icon(910,410,100,84);
+        ui_center(420,520,30,1080,disk && disk->error?"Could not open this folder":active()?"This folder is empty":"Choose a storage device",WHITE);
+        control_hint(420,574,23,1080,disk && disk->error?"Check storage access, or choose another device.":active()?"Press Circle to go back.":"Connect a phone or USB drive to begin.",MUTED);
+    }
+    section_nav();
+    footer(panel && panel->transfer_active?2:0,status);
 }
 static void menu_overlay(void) {
     static const char *const context[]={"Open","New Folder","Copy","Move","Paste","Rename","Delete","Properties","Extract","Compress","Exit PSMTP"};static const int icons[]={UI_FOLDER,UI_FOLDER,UI_COPY,UI_MOVE,UI_COPY,UI_RENAME,UI_DELETE,UI_INFO,UI_FOLDER,UI_DOCUMENT,UI_SETTINGS};
@@ -366,6 +345,12 @@ static void notice_overlay(void) {
     int confirm=panel->view==PSMTP_VIEW_CONFIRM;
     ui_box(1120,610,210,52,7,RGB(49,45,50),LINE,2);ui_button(UI_BTN_CROSS,1140,621,27,WHITE);ui_center(1178,618,25,130,confirm?"Confirm":"OK",WHITE);
     ui_rect(0,951,1920,129,RGB(21,18,19));controller(78,986,0,confirm?"Confirm":"OK");controller(244,986,1,confirm?"Cancel":"Back");
+}
+static void modified_text(const char *value,char *date,size_t date_cap,char *clock,size_t clock_cap) {
+    static const char *months[]={"Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"};int year,month,day,hour,minute;
+    strcpy(date,"Unavailable");clock[0]=0;
+    if(!value || sscanf(value,"%4d%2d%2dT%2d%2d",&year,&month,&day,&hour,&minute)!=5 || month<1 || month>12 || day<1 || day>31 || hour<0 || hour>23 || minute<0 || minute>59) return;
+    snprintf(date,date_cap,"%s %d, %d",months[month-1],day,year);snprintf(clock,clock_cap,"%d:%02d %s",hour%12?hour%12:12,minute,hour>=12?"PM":"AM");
 }
 static void properties_overlay(void) {
     psmtp_ui_item item={0};char size[64],date[64],clock[48];
@@ -482,12 +467,12 @@ static void settings_qr(const unsigned char *data){
 
 static void settings_page(const char *status){
     static const char *const labels[]={"Speed Boost","Installation Mode","Theme","Language","Direct Download","Transfer Mode","Check for Updates","Restore Default"};
-    static const char *const themes[PSMTP_THEME_COUNT]={"Light","Dark","Classic","Glass"};
     static const char *const languages[PSMTP_LANGUAGE_COUNT]={"English","Русский"};
     size_t selected=panel->index;(void)status;
     ui_art(UI_SETTINGS,80,160,42,42,WHITE);ui_text(146,154,38,1550,"Settings",WHITE);
     int row=0;
     for(int i=0;i<PSMTP_SETTINGS_COUNT;++i){
+        if(i==PSMTP_SETTINGS_THEME)continue;
         if(i==PSMTP_SETTINGS_DOWNLOAD_MODE && !panel->direct_download)continue;
         int y=236+row++*84,chosen=selected==(size_t)i;
         ui_box(80,y,1050,83,13,chosen?RGB(49,44,48):RGB(31,28,31),chosen?WHITE:LINE,chosen?4:2);
@@ -503,15 +488,6 @@ static void settings_page(const char *status){
             ui_box(879,y+26,76,38,19,enabled?RGB(61,177,162):RGB(55,50,55),enabled?0:MUTED,2);
             ui_box(885+(enabled?38:0),y+32,26,26,13,WHITE,0,0);
             ui_text(981,y+27,29,120,enabled?"On":"Off",WHITE);
-        }
-        if(i==PSMTP_SETTINGS_THEME){
-            for(int option=0;option<PSMTP_THEME_COUNT;++option){
-                int x=744+option*94;
-                int active_theme=option==panel->theme;
-                int focused=chosen && option==panel->theme_choice;
-                if(active_theme || focused)ui_box(x,y+22,88,46,6,active_theme?RGB(58,55,60):0,focused?WHITE:LINE,focused?3:1);
-                ui_center(x,y+27,25,88,themes[option],active_theme || focused?WHITE:MUTED);
-            }
         }
         if(i==PSMTP_SETTINGS_LANGUAGE){
             for(int option=0;option<PSMTP_LANGUAGE_COUNT;++option){
@@ -533,7 +509,6 @@ static void settings_page(const char *status){
     ui_text(1242,294,31,580,labels[selected<PSMTP_SETTINGS_COUNT?selected:0],WHITE);
     if(selected==PSMTP_SETTINGS_RESET){settings_copy(1242,362,28,580,3,"Reset your app settings to their original values.",WHITE);
         settings_copy(1242,544,27,580,3,"Changes apply now and are saved. Your files and folders are kept.",MUTED);}
-    else if(selected==PSMTP_SETTINGS_THEME){settings_copy(1242,362,28,580,4,"Press Left or Right to highlight a theme. Press Cross to apply it.",WHITE);}
     else if(selected==PSMTP_SETTINGS_LANGUAGE){settings_copy(1242,362,28,580,4,"Choose the interface language. Press Left or Right to select, then press Cross to apply.",WHITE);
         settings_copy(1242,544,27,580,3,"The language choice is saved with your other app settings.",MUTED);}
     else if(selected==PSMTP_SETTINGS_UPDATE){settings_copy(1242,362,28,580,4,"Check Firebase for a newer version of VantaLink Explorer.",WHITE);}
@@ -567,11 +542,11 @@ static void settings_page(const char *status){
         settings_copy(1242,544,27,580,4,"If a transfer fails, turn this off. Reconnect your phone, then retry.",MUTED);}
     ui_text(84,912,22,1040,panel->preferences_unsaved?"Changes could not be saved. Check storage access.":"Your choices are saved for the next launch.",MUTED);
     controller(78,979,0,selected==PSMTP_SETTINGS_RESET?"Restore":selected==PSMTP_SETTINGS_INSTALL?"Choose":
-        selected==PSMTP_SETTINGS_THEME || selected==PSMTP_SETTINGS_LANGUAGE?"Apply":selected==PSMTP_SETTINGS_UPDATE?"Check":
+        selected==PSMTP_SETTINGS_LANGUAGE?"Apply":selected==PSMTP_SETTINGS_UPDATE?"Check":
         selected==PSMTP_SETTINGS_DOWNLOAD_MODE?(panel->lan_decision==1?"Allow pairing":"Change"):"Toggle");
     controller(282,979,1,"Back");
     usb_receive_indicator();
-    if(selected==PSMTP_SETTINGS_INSTALL || selected==PSMTP_SETTINGS_THEME || selected==PSMTP_SETTINGS_LANGUAGE)controller(456,979,UI_BTN_DPAD,selected==PSMTP_SETTINGS_THEME?"Highlight theme":selected==PSMTP_SETTINGS_LANGUAGE?"Choose language":"Change mode");
+    if(selected==PSMTP_SETTINGS_INSTALL || selected==PSMTP_SETTINGS_LANGUAGE)controller(456,979,UI_BTN_DPAD,selected==PSMTP_SETTINGS_LANGUAGE?"Choose language":"Change mode");
 }
 static void loading_overlay(void) {
     char count[96];ui_shadow(612,398,712,286,13);ui_box(612,398,712,286,13,RGB(29,27,28),RGB(56,51,56),2);ui_text(650,432,29,630,"Reading folder...",WHITE);snprintf(count,sizeof(count),"%" PRIu64 " of %" PRIu64 " items",panel->done,panel->total);ui_text(650,493,26,630,count,MUTED);
@@ -743,7 +718,7 @@ size_t psmtp_console_render_upload(uint32_t *target,const uint32_t *source,uint6
 }
 void psmtp_console_render(uint32_t *frame,const diag_log *log,size_t scroll,const char *status,int names,const char *save,const psmtp_console_selection *s,const mtp_navigator *browser) {
     int busy=0,overlay=0;uint64_t key=0;
-    (void)save;show_names=names;panel=s;phone=browser?browser:s?s->browser:NULL;disk=s?s->local:NULL;devices=s?s->locations:NULL;ui_draw_begin(frame);ui_draw_theme(s?s->theme:PSMTP_THEME_LIGHT);
+    (void)save;show_names=names;panel=s;phone=browser?browser:s?s->browser:NULL;disk=s?s->local:NULL;devices=s?s->locations:NULL;ui_draw_begin(frame);ui_draw_theme(s?s->theme:PSMTP_THEME_DARK);
     if(!s || s->view!=PSMTP_VIEW_VIEWER)ui_image_reset();
     busy_cache.last_hit=0;dirty_rect_count=0;
     if(s && s->busy_epoch && (s->view==PSMTP_VIEW_HOME || s->view==PSMTP_VIEW_PHONE || s->view==PSMTP_VIEW_LOCAL || s->view==PSMTP_VIEW_TRANSFERS || s->view==PSMTP_VIEW_INSTALL_PROGRESS)){
@@ -754,7 +729,21 @@ void psmtp_console_render(uint32_t *frame,const diag_log *log,size_t scroll,cons
     busy_cache.valid=busy_cache.chrome_valid=0;new_scene();
     if(psmtp_font_init()) {ui_rect(0,0,1920,1080,RGB(120,20,20));return;}
     if(s && s->view==PSMTP_VIEW_MEDIA){render_media(status);return;}
-    if(s && (s->view==PSMTP_VIEW_SETTINGS || s->settings_context || s->view==PSMTP_VIEW_VIEWER || s->view==PSMTP_VIEW_CONFIRM))ui_settings_backdrop();else ui_backdrop();header();
+    if(s && (s->view==PSMTP_VIEW_SETTINGS || s->settings_context || s->view==PSMTP_VIEW_VIEWER || s->view==PSMTP_VIEW_CONFIRM))ui_settings_backdrop();else ui_backdrop();
+    /* Subtle metallic wave ribbons on the black VantaLink canvas. */
+    for(int wave=0;wave<3;++wave){
+        int px=0,py=wave==0?860:wave==1?910:790;
+        for(int x=16;x<=1904;x+=32){
+            double t=(double)x/1904.0;
+            int yy=(wave==0?860:wave==1?910:790)+(int)(70.0*sin(t*6.2831853+wave*1.1))+(int)(24.0*sin(t*12.5663706+wave));
+            uint32_t metal=UI_RGB(43+wave*8,49+wave*9,62+wave*10);
+            ui_line(px,py,x,yy,5,metal,78);
+            ui_line(px,py+7,x,yy+7,2,UI_RGB(23,28,39),150);
+            ui_line(px,py+11,x,yy+11,1,UI_RGB(69,78,94),54);
+            px=x;py=yy;
+        }
+    }
+    header();
     if(s && s->view==PSMTP_VIEW_VIEWER && s->viewer){render_viewer(status);return;}
     if(s && s->view==PSMTP_VIEW_CONFIRM){notice_overlay();return;}
     if(s && s->view==PSMTP_VIEW_UPDATE){char progress[96];
@@ -779,11 +768,10 @@ void psmtp_console_render(uint32_t *frame,const diag_log *log,size_t scroll,cons
     else
 #endif
     {explorer(status);
-        if(s && s->drawer_focus)sidebar();
         if(s && s->view==PSMTP_VIEW_COMPRESS){compression_overlay();return;}
         if(busy){if(!busy_cache.pixels)busy_cache.pixels=malloc(BUSY_PIXELS*4);
             if(busy_cache.pixels){busy_rectangle(frame,1);busy_cache.frame=frame;busy_cache.key=key;busy_cache.valid=1;}}
-        if(s && s->view==PSMTP_VIEW_CONTROLS) {static const char *const help[]={"D-pad: select tiles. Up from first row opens view / sort.","X: open. Circle: back. Triangle / Options: context menu.","Copy and Delete are available in the Options menu.","L3: Grid / List. L1 / R1: previous / next page.","L2 / R2: previous / next phone storage. Touchpad: refresh.","Move uses the clipboard. Choose Paste at the destination.","Options: create folders, manage files and exit the app."};int i;ui_box(500,252,920,560,12,PANEL,LINE,2);ui_text(540,285,32,840,"Controller guide",WHITE);for(i=0;i<7;++i) control_hint(540,366+i*54,23,840,help[i],WHITE);}
+        if(s && s->view==PSMTP_VIEW_CONTROLS) {static const char *const help[]={"D-pad: select tiles. Up from first row opens view / sort.","X: open. Circle: back. Triangle / Options: context menu.","Copy and Delete are available in the Options menu.","L3: Grid / List. L1 / R1: switch USB, Internal, Phone and Settings.","L2 / R2: previous / next phone storage. Touchpad: refresh.","Move uses the clipboard. Choose Paste at the destination.","Options: create folders, manage files and exit the app."};int i;ui_box(500,252,920,560,12,PANEL,LINE,2);ui_text(540,285,32,840,"Controller guide",WHITE);for(i=0;i<7;++i) control_hint(540,366+i*54,23,840,help[i],WHITE);}
         else if(s && s->view==PSMTP_VIEW_INSTALL_MODE) install_mode_overlay();else if(s && s->view==PSMTP_VIEW_INSTALL_CONFIRM) install_confirmation();else if(s && s->view==PSMTP_VIEW_NOTICE) notice_overlay();else if(s && s->view==PSMTP_VIEW_RENAME) rename_overlay();else if(s && s->view==PSMTP_VIEW_MENU) menu_overlay();else if(s && s->view==PSMTP_VIEW_SORT) sort_overlay();else if(s && s->view==PSMTP_VIEW_INFO) properties_overlay();else if(s && s->view==PSMTP_VIEW_OPERATION) review_overlay(1);else if(s && s->view==PSMTP_VIEW_LOADING) loading_overlay();else if(s && s->copy_mode==1) review_overlay(0);else if(s && s->copy_mode==2){if(busy && busy_cache.valid)busy_transfer(frame,0);else transfer_overlay();}
         else if(s && s->view==PSMTP_VIEW_PICK) {ui_shadow(612,398,712,286,13);ui_box(612,398,712,286,13,PANEL,LINE,2);ui_text(650,435,30,630,"Phone ready to browse",WHITE);ui_text(650,510,25,630,"Unlock your phone and choose File Transfer.",MUTED);control_hint(650,612,26,630,"Cross  Open     Circle  Cancel",WHITE);}}
 }

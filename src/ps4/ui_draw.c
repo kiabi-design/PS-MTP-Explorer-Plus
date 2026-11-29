@@ -24,6 +24,8 @@ static int theme=PSMTP_THEME_CLASSIC;
 static int ui_language=PSMTP_LANGUAGE_ENGLISH;
 static const struct {const char *en,*ru;} ui_translations[]={
     {"Settings","Настройки"},
+    {"Phone","Телефон"},
+    {"Internal","Внутренняя"},
     {"Finding devices...","Поиск устройств..."},
     {"Earlier devices above","Выше — другие устройства"},
     {"More devices below","Ниже — другие устройства"},
@@ -701,28 +703,16 @@ static void paint_gradient(const uint32_t *stops,unsigned cols,unsigned rows,int
     free(horizontal);
 }
 static void reference_backdrop(int settings) {
-    int dark=theme==PSMTP_THEME_DARK || theme==PSMTP_THEME_GLASS;
-    uint32_t edge=theme==PSMTP_THEME_GLASS?UI_RGB(49,91,112):dark?UI_RGB(28,48,72):UI_RGB(73,75,90);
-    if(theme==PSMTP_THEME_DARK) {
-        /* VantaLink: unified near-black workspace inspired by PS4 System UI. */
-        ui_rect(0,0,W,H,UI_RGB(2,3,6));
-        ui_rect(0,0,W,121,UI_RGB(5,7,12));
-        ui_rect(0,951,W,129,UI_RGB(4,6,10));
-        ui_rect(0,121,W,1,UI_RGB(24,42,64));
-        ui_rect(0,950,W,1,UI_RGB(24,42,64));
-        return;
+    (void)settings;
+    (void)paint_gradient; /* Retain the gradient helper for legacy asset tooling. */
+    /* VantaLink single black canvas: no legacy sidebar or inspector columns. */
+    for(int y=0;y<H;++y) {
+        int shade=4+(y<122?5:y>950?1:0);
+        uint32_t c=UI_RGB(shade,shade+1,shade+4);
+        for(int x=0;x<W;++x)pixels[y*W+x]=c;
     }
-    paint_gradient(dark?dark_header:light_header,17,4,0,0,W,122);
-    paint_gradient(dark?dark_footer:light_footer,17,5,0,951,W,129);
-    if(settings){
-        paint_gradient(dark?dark_files:light_files,19,16,0,122,W,828);
-    }else {
-        paint_gradient(dark?dark_sidebar:light_sidebar,8,15,0,122,363,828);
-        paint_gradient(dark?dark_files:light_files,19,16,364,122,1114,828);
-        paint_gradient(dark?dark_inspector:light_inspector,10,16,1479,122,441,828);
-        ui_rect(363,122,1,828,edge);ui_rect(1478,122,1,828,edge);
-    }
-    ui_rect(0,122,W,1,edge);ui_rect(0,950,W,1,edge);
+    ui_rect(0,121,W,1,UI_RGB(39,47,61));
+    ui_rect(0,950,W,1,UI_RGB(27,34,46));
 }
 static void draw_backdrop(int settings) {
     int x,y;uint32_t *save=pixels;uint32_t **cache=settings?&settings_background:&background;uint32_t *base=*cache;

@@ -165,7 +165,7 @@ static int usb_progress_pending(void){
 static void load_preferences(void){
     psmtp_preferences p;int rc=psmtp_preferences_load(&p,app.stream);
     app.preferences=p;app.preferences_ready=1;app.preferences_unsaved=0;
-    app.list_view=p.list_view;app.sort_mode=p.sort_mode;psmtp_stream_boost_set(p.speed_boost);app.install_mode=p.install_mode;app.theme=p.theme;app.language=p.language;ui_draw_language(app.language);app.direct_download=0;
+    app.list_view=p.list_view;app.sort_mode=p.sort_mode;psmtp_stream_boost_set(p.speed_boost);app.install_mode=p.install_mode;app.theme=PSMTP_THEME_DARK;app.language=p.language;ui_draw_language(app.language);app.direct_download=0;
     if(rc)fputs("Preferences unavailable; using defaults. Change an option to save new choices.\n",app.stream);
 }
 static void save_preferences(void){
@@ -180,7 +180,7 @@ static void restore_defaults(void){
     psmtp_preferences defaults;int rc=0;
     if(app.copying || app.shutting_down)return;
     psmtp_preferences_defaults(&defaults);app.list_view=defaults.list_view;app.sort_mode=defaults.sort_mode;
-    psmtp_stream_boost_set(defaults.speed_boost);app.install_mode=defaults.install_mode;app.theme=defaults.theme;app.language=defaults.language;ui_draw_language(app.language);receiver_mode(0);app.toolbar_focus=0;
+    psmtp_stream_boost_set(defaults.speed_boost);app.install_mode=defaults.install_mode;app.theme=PSMTP_THEME_DARK;app.language=defaults.language;ui_draw_language(app.language);receiver_mode(0);app.toolbar_focus=0;
     if(app.phone_current && !app.phone_detached && !app.phone_current->client->poisoned)rc=mtp_nav_sort(app.phone_current,defaults.sort_mode);
     else if(app.local_current)psmtp_local_sort(app.local_current,defaults.sort_mode);
     /* Force a durable default record even if the current values were defaults
@@ -867,6 +867,7 @@ static void installation_mode_picker(void){psmtp_console_selection s={0};s.view=
         if(buttons&ORBIS_PAD_BUTTON_CROSS){app.install_mode=(int)s.index;save_preferences();fprintf(app.stream,"stage=settings installation-mode=%d default=fast persistence=file\n",app.install_mode);break;}(void)sceKernelUsleep(1000);
     }(void)psmtp_screen_buttons();
 }
+static int vantalink_switch_section(int direction);
 static void explorer_menu(int settings) {
     psmtp_console_selection menu={.theme_choice=app.theme,.language_choice=app.language};uint32_t buttons;if(app.copying)return;menu.view=settings?PSMTP_VIEW_SETTINGS:PSMTP_VIEW_MENU;(void)psmtp_screen_buttons();
     if(settings){app.settings_open=1;app.settings_index=0;}
@@ -879,22 +880,29 @@ static void explorer_menu(int settings) {
         if(settings)app.settings_index=(int)menu.index;
         draw_ui(&app.ring,0,settings?app.status:"Options",1,app.scan_status,&menu,NULL);
         if(psmtp_screen_error() || !psmtp_screen_pad_ready()) break;
-        buttons=read_buttons();if(buttons&(ORBIS_PAD_BUTTON_CIRCLE|ORBIS_PAD_BUTTON_OPTIONS|ORBIS_PAD_BUTTON_TRIANGLE)) break;
+        buttons=read_buttons();
+        if(settings && (buttons&(ORBIS_PAD_BUTTON_L1|ORBIS_PAD_BUTTON_R1))) {
+            int direction=(buttons&ORBIS_PAD_BUTTON_L1)?-1:1;
+            app.settings_open=1; /* Treat Settings as the active dock tab while leaving it. */
+            (void)psmtp_screen_buttons();
+            (void)vantalink_switch_section(direction);
+            app.settings_open=0;
+            return;
+        }
+        if(buttons&(ORBIS_PAD_BUTTON_CIRCLE|ORBIS_PAD_BUTTON_OPTIONS|ORBIS_PAD_BUTTON_TRIANGLE)) break;
         if((buttons&ORBIS_PAD_BUTTON_UP) && menu.index){
             --menu.index;
+            if(settings && menu.index==PSMTP_SETTINGS_THEME)--menu.index;
             if(settings && !app.direct_download && menu.index==PSMTP_SETTINGS_DOWNLOAD_MODE)--menu.index;
         }
         if((buttons&ORBIS_PAD_BUTTON_DOWN) && menu.index+1<count){
             ++menu.index;
+            if(settings && menu.index==PSMTP_SETTINGS_THEME)++menu.index;
             if(settings && !app.direct_download && menu.index==PSMTP_SETTINGS_DOWNLOAD_MODE)++menu.index;
         }
         if(settings)app.settings_index=(int)menu.index;
         if(menu.index!=PSMTP_SETTINGS_THEME)menu.theme_choice=app.theme;
         if(menu.index!=PSMTP_SETTINGS_LANGUAGE)menu.language_choice=app.language;
-        if(settings && menu.index==PSMTP_SETTINGS_THEME && (buttons&(ORBIS_PAD_BUTTON_LEFT|ORBIS_PAD_BUTTON_RIGHT))){
-            int offset=buttons&ORBIS_PAD_BUTTON_LEFT?-1:1;
-            menu.theme_choice=(menu.theme_choice+offset+PSMTP_THEME_COUNT)%PSMTP_THEME_COUNT;
-        }
         if(settings && menu.index==PSMTP_SETTINGS_LANGUAGE && (buttons&(ORBIS_PAD_BUTTON_LEFT|ORBIS_PAD_BUTTON_RIGHT))){
             int offset=buttons&ORBIS_PAD_BUTTON_LEFT?-1:1;
             menu.language_choice=(menu.language_choice+offset+PSMTP_LANGUAGE_COUNT)%PSMTP_LANGUAGE_COUNT;
@@ -911,7 +919,6 @@ static void explorer_menu(int settings) {
         if(buttons&ORBIS_PAD_BUTTON_CROSS) {
                 if(settings && menu.index==PSMTP_SETTINGS_RESET){restore_defaults();continue;}
                 if(settings && menu.index==PSMTP_SETTINGS_INSTALL){installation_mode_picker();continue;}
-                if(settings && menu.index==PSMTP_SETTINGS_THEME){app.theme=menu.theme_choice;save_preferences();continue;}
                 if(settings && menu.index==PSMTP_SETTINGS_LANGUAGE){app.language=menu.language_choice;ui_draw_language(app.language);save_preferences();continue;}
                 if(settings && menu.index==PSMTP_SETTINGS_UPDATE){
 #ifndef PSMTP_TEST_EXPLORER
@@ -957,8 +964,37 @@ static void explorer_menu(int settings) {
 }
 static size_t selected_index(void) {return app.phone_current?app.phone_current->selected:app.local_current?app.local_current->selected:0;}
 static uint32_t file_buttons(void) {uint32_t buttons=read_buttons();if(app.open_requested) {app.open_requested=0;buttons|=ORBIS_PAD_BUTTON_CROSS;}return buttons;}
+static void explorer_menu(int);
+static int vantalink_switch_section(int direction) {
+    static const int kinds[3]={PSMTP_LOCATION_USB,PSMTP_LOCATION_INTERNAL,PSMTP_LOCATION_PHONE};
+    int current=3,next,i;
+    if(app.settings_open)current=3;
+    else if(app.target.kind==PSMTP_LOCATION_USB)current=0;
+    else if(app.target.kind==PSMTP_LOCATION_INTERNAL)current=1;
+    else current=2;
+    next=(current+direction+4)%4;
+    if(next==3) {
+        app.drawer=0;app.drawer_settings=0;
+        explorer_menu(1);
+        return 1;
+    }
+    for(i=0;i<(int)app.locations.count;++i) {
+        if(app.locations.entries[i].kind==kinds[next]) {
+            app.locations.active=app.locations.selected=(size_t)i;
+            app.target=app.locations.entries[i];
+            app.drawer=app.drawer_settings=0;
+            app.switch_requested=1;
+            multi_end();
+            return 1;
+        }
+    }
+    snprintf(app.status,sizeof(app.status),"%s",next==0?"USB storage is not connected.":next==1?"Internal storage is unavailable.":"Phone is not connected.");
+    return 1;
+}
 static int shared_controls(uint32_t buttons) {
     if(app.exit_requested)return 1;
+    if(!app.drawer && (buttons&ORBIS_PAD_BUTTON_L1))return vantalink_switch_section(-1);
+    if(!app.drawer && (buttons&ORBIS_PAD_BUTTON_R1))return vantalink_switch_section(1);
     multi_check_scope();
     if(app.multi_mode && (buttons&ORBIS_PAD_BUTTON_CIRCLE)){multi_end();strcpy(app.status,"Selection cleared.");return 1;}
     if(!app.drawer && !app.toolbar_focus && !app.copying &&
@@ -967,19 +1003,10 @@ static int shared_controls(uint32_t buttons) {
         psmtp_work_progress_state progress;
         if(usb_transfer_snapshot(&progress)){app.usb_progress_hidden=0;return 1;}
     }
-    if(!app.drawer && app.toolbar_focus){
-        if(buttons&(ORBIS_PAD_BUTTON_DOWN|ORBIS_PAD_BUTTON_CIRCLE)){app.toolbar_focus=0;return 1;}
-        if(buttons&ORBIS_PAD_BUTTON_LEFT){if(app.toolbar_focus>1)--app.toolbar_focus;else {app.toolbar_focus=0;app.drawer=1;app.locations.selected=app.locations.active;}return 1;}
-        if(buttons&ORBIS_PAD_BUTTON_RIGHT){if(app.toolbar_focus<3)++app.toolbar_focus;return 1;}
-        if(buttons&ORBIS_PAD_BUTTON_CROSS){if(app.toolbar_focus<3){app.list_view=app.toolbar_focus==2;save_preferences();}else sort_picker();return 1;}
-        return 1;
-    }
-    if(!app.drawer && (buttons&ORBIS_PAD_BUTTON_UP) && selected_index()<(app.list_view?1u:6u)){app.toolbar_focus=app.list_view?2:1;return 1;}
     if(buttons&ORBIS_PAD_BUTTON_L3) {app.list_view=!app.list_view;save_preferences();return 1;}
     if(buttons&ORBIS_PAD_BUTTON_OPTIONS) {if(!(app.drawer && app.drawer_settings))explorer_menu(0);return 1;}
     if(!app.drawer && (buttons&ORBIS_PAD_BUTTON_TRIANGLE)) {explorer_menu(0);return 1;}
     if(buttons&ORBIS_PAD_BUTTON_TOUCH_PAD) {if(app.drawer) app.refresh_requested=1;else refresh_folder();return 1;}
-    if((buttons&ORBIS_PAD_BUTTON_LEFT) && !app.drawer && (app.list_view || selected_index()%6==0)) {app.drawer=1;app.drawer_settings=0;app.locations.selected=app.locations.active;return 1;}
     if(!app.drawer) return 0;
     if(app.drawer_settings && (buttons&ORBIS_PAD_BUTTON_RIGHT))return 1;
     if(app.drawer_settings && (buttons&ORBIS_PAD_BUTTON_CROSS)) {explorer_menu(1);return 1;}
@@ -2075,7 +2102,7 @@ static int browse(void *unused,mtp_client *client,FILE *out) {
         app.target=app.paste_location;strcpy(app.resume_path,app.paste_path);app.paste_pending=0;app.switch_requested=1;goto done;
     }
     if(app.locations.count) {snprintf(app.locations.entries[app.locations.active].label,sizeof(app.locations.entries[0].label),"%.95s",nav->device_name);app.locations.entries[app.locations.active].named=2;}
-    strcpy(app.status,"X opens folders or reviews files. Options has Copy and Delete. Left switches devices.");copy_checkpoint();
+    strcpy(app.status,"X opens folders or reviews files. Options has Copy and Delete. L1 / R1 switches USB, Internal, Phone and Settings.");copy_checkpoint();
     (void)psmtp_screen_buttons();
     for(;;) {
         const mtp_nav_entry *entry;int handled;
@@ -2095,7 +2122,13 @@ static int browse(void *unused,mtp_client *client,FILE *out) {
             idle_refresh();panel.view=PSMTP_VIEW_LOCAL;panel.local=app.local_current;
             draw_ui(&app.ring,0,app.status,1,app.scan_status,&panel,NULL);
             if(psmtp_screen_error() || !psmtp_screen_pad_ready()) {rc=MTP_IO;break;}
-            buttons=file_buttons();if(!shared_controls(buttons)) local_step(app.local_current,buttons);
+            buttons=file_buttons();
+            if(shared_controls(buttons)) {
+                if(app.switch_requested && app.target.kind!=PSMTP_LOCATION_PHONE) {
+                    app.switch_requested=0;
+                    activate_local(app.local_current);
+                }
+            } else local_step(app.local_current,buttons);
             if(usb_target_missing()) internal_fallback(app.local_current,"USB drive disconnected. Switched to internal storage.");
             if(app.exit_requested || accessory_owns_usb()) break;
             if(app.switch_requested && app.target.kind==PSMTP_LOCATION_PHONE && !psmtp_location_same(&app.target,&session_location)) break;
@@ -2126,21 +2159,19 @@ static int browse(void *unused,mtp_client *client,FILE *out) {
                 rc=0;
             } else strcpy(app.status,"This folder is empty. Circle goes back.");
         } else if((buttons&ORBIS_PAD_BUTTON_CROSS) && nav->depth==MTP_NAV_DEPTH) strcpy(app.status,"Folder depth limit reached. Circle goes back.");
-        else if((buttons&ORBIS_PAD_BUTTON_CIRCLE) && !nav->depth) {app.drawer=1;app.locations.selected=app.locations.active;}
-        else if(buttons&(ORBIS_PAD_BUTTON_LEFT|ORBIS_PAD_BUTTON_RIGHT|ORBIS_PAD_BUTTON_UP|ORBIS_PAD_BUTTON_DOWN|ORBIS_PAD_BUTTON_L1|ORBIS_PAD_BUTTON_R1|ORBIS_PAD_BUTTON_CROSS|ORBIS_PAD_BUTTON_CIRCLE|ORBIS_PAD_BUTTON_L2|ORBIS_PAD_BUTTON_R2|ORBIS_PAD_BUTTON_TRIANGLE)) {
+        else if((buttons&ORBIS_PAD_BUTTON_CIRCLE) && !nav->depth) {strcpy(app.status,"Already at the phone root. L1 / R1 switches sections.");}
+        else if(buttons&(ORBIS_PAD_BUTTON_LEFT|ORBIS_PAD_BUTTON_RIGHT|ORBIS_PAD_BUTTON_UP|ORBIS_PAD_BUTTON_DOWN|ORBIS_PAD_BUTTON_CROSS|ORBIS_PAD_BUTTON_CIRCLE|ORBIS_PAD_BUTTON_L2|ORBIS_PAD_BUTTON_R2|ORBIS_PAD_BUTTON_TRIANGLE)) {
             if(buttons&ORBIS_PAD_BUTTON_CIRCLE) rc=mtp_nav_back(nav);
             else if(buttons&ORBIS_PAD_BUTTON_CROSS) rc=mtp_nav_enter(nav);
             else if(buttons&ORBIS_PAD_BUTTON_UP) rc=mtp_nav_move(nav,app.list_view?-1:-6);
             else if(buttons&ORBIS_PAD_BUTTON_DOWN) rc=mtp_nav_move(nav,app.list_view?1:6);
             else if(buttons&ORBIS_PAD_BUTTON_LEFT) rc=mtp_nav_move(nav,-1);
             else if(buttons&ORBIS_PAD_BUTTON_RIGHT) rc=mtp_nav_move(nav,1);
-            else if(buttons&ORBIS_PAD_BUTTON_L1) rc=mtp_nav_move(nav,app.list_view?-16:-24);
-            else if(buttons&ORBIS_PAD_BUTTON_R1) rc=mtp_nav_move(nav,app.list_view?16:24);
             else if(buttons&ORBIS_PAD_BUTTON_L2) rc=nav->storage_index?mtp_nav_storage(nav,nav->storage_index-1):0;
             else if(buttons&ORBIS_PAD_BUTTON_R2) rc=nav->storage_index+1<nav->storage_count?mtp_nav_storage(nav,nav->storage_index+1):0;
             else rc=mtp_nav_refresh(nav);
             if(rc) break;
-            strcpy(app.status,"X opens folders or reviews files. Options has Copy and Delete. Left switches devices.");copy_checkpoint();
+            strcpy(app.status,"X opens folders or reviews files. Options has Copy and Delete. L1 / R1 switches USB, Internal, Phone and Settings.");copy_checkpoint();
         }
         sceKernelUsleep(1000);
     }
@@ -2174,24 +2205,24 @@ static void activate_local(psmtp_local_browser *local) {
     app.resume_path[0]=0;psmtp_local_sort(local,app.sort_mode);app.toolbar_focus=0;
     local_result(rc,local);
     if(app.paste_path[0] && !app.paste_pending) {app.paste_path[0]=0;return;}
-    snprintf(app.status,sizeof(app.status),rc?"Could not open device (error %d). Reconnect and retry.":"X opens folders and file details. Left switches devices.",local->error);
+    snprintf(app.status,sizeof(app.status),rc?"Could not open device (error %d). Reconnect and retry.":"X opens folders and file details. L1 / R1 switches USB, Internal, Phone and Settings.",local->error);
 }
 static void local_step(psmtp_local_browser *local,uint32_t buttons) {
     if(app.exit_requested)return;
-    int rc;size_t stride=app.list_view?1:6,page=app.list_view?16:24;size_t step=buttons&ORBIS_PAD_BUTTON_L1?page:buttons&ORBIS_PAD_BUTTON_LEFT?1:stride;
-    if(buttons&(ORBIS_PAD_BUTTON_UP|ORBIS_PAD_BUTTON_L1|ORBIS_PAD_BUTTON_LEFT)) local->selected=step>local->selected?0:local->selected-step;
-    step=buttons&ORBIS_PAD_BUTTON_R1?page:buttons&ORBIS_PAD_BUTTON_RIGHT?1:stride;
-    if((buttons&(ORBIS_PAD_BUTTON_DOWN|ORBIS_PAD_BUTTON_R1|ORBIS_PAD_BUTTON_RIGHT)) && local->count) local->selected=step>local->count-1-local->selected?local->count-1:local->selected+step;
+    int rc;size_t stride=app.list_view?1:6;size_t step=buttons&ORBIS_PAD_BUTTON_LEFT?1:stride;
+    if(buttons&(ORBIS_PAD_BUTTON_UP|ORBIS_PAD_BUTTON_LEFT)) local->selected=step>local->selected?0:local->selected-step;
+    step=buttons&ORBIS_PAD_BUTTON_RIGHT?1:stride;
+    if((buttons&(ORBIS_PAD_BUTTON_DOWN|ORBIS_PAD_BUTTON_RIGHT)) && local->count) local->selected=step>local->count-1-local->selected?local->count-1:local->selected+step;
     if(buttons&ORBIS_PAD_BUTTON_TRIANGLE) {char path[PSMTP_LOCAL_PATH];strcpy(path,local->path);rc=psmtp_local_load(local,path);local_result(rc,local);strcpy(app.status,rc?"Refresh failed. Check the device and retry.":"Folder refreshed.");}
     if(buttons&ORBIS_PAD_BUTTON_CIRCLE) {
-        if(!strcmp(local->path,local->root)) {app.drawer=1;app.locations.selected=app.locations.active;}
+        if(!strcmp(local->path,local->root)) {strcpy(app.status,"Already at the storage root. L1 / R1 switches sections.");}
         else {rc=psmtp_local_back(local);local_result(rc,local);if(rc) strcpy(app.status,"Could not open parent folder. Check storage access.");}
     }
     if((buttons&ORBIS_PAD_BUTTON_CROSS) && local->count) {
         if(local->entries[local->selected].folder) {
             rc=psmtp_local_enter(local);local_result(rc,local);
             if(rc) snprintf(app.status,sizeof(app.status),"Folder error %d at %s. Touchpad retries; Circle returns.",local->error,local->error_stage?local->error_stage:"unknown");
-            else strcpy(app.status,"Left switches devices. Circle goes back.");
+            else strcpy(app.status,"L1 / R1 switches sections. Circle goes back.");
         }
         else if(psmtp_pkg_name(local->entries[local->selected].name))(void)install_selection();
         else if(!open_viewer(local->entries[local->selected].name))properties();
