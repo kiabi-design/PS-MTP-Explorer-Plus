@@ -164,6 +164,25 @@ static void section_nav(void) {
     ui_box(1254,814,54,38,18,UI_RGB(25,29,38),UI_RGB(170,184,201),1);
     ui_center(1254,820,19,54,"R1",WHITE);
 }
+static void settings_dock(void) {
+    static const char *const labels[]={"USB","Internal","Phone","Settings"};
+    static const int icons[]={UI_USB,UI_DRIVE,UI_PHONE,UI_SETTINGS};
+    int available[4]={0,0,0,1},active_tab=3;
+    if(devices)for(size_t j=0;j<devices->count;++j){
+        if(devices->entries[j].kind==PSMTP_LOCATION_USB)available[0]=1;
+        else if(devices->entries[j].kind==PSMTP_LOCATION_INTERNAL)available[1]=1;
+        else if(devices->entries[j].kind==PSMTP_LOCATION_PHONE)available[2]=1;
+    }
+    ui_box(0,934,1920,146,0,UI_RGB(5,7,11),UI_RGB(33,45,62),1);
+    for(int i=0;i<4;++i){
+        int x=i*480+60;uint32_t color=available[i]?UI_RGB(185,198,216):UI_RGB(67,73,84);
+        if(i==active_tab)ui_box(x+80,946,260,100,16,UI_RGB(0,35,83),UI_RGB(0,150,255),2);
+        ui_art(icons[i],x+174,956,34,34,i==active_tab?UI_RGB(0,175,255):color);
+        ui_center(x+70,1000,21,280,labels[i],i==active_tab?WHITE:color);
+    }
+    ui_box(24,976,58,40,18,UI_RGB(22,28,38),UI_RGB(110,128,148),1);ui_center(24,983,19,58,"L1",WHITE);
+    ui_box(1838,976,58,40,18,UI_RGB(22,28,38),UI_RGB(110,128,148),1);ui_center(1838,983,19,58,"R1",WHITE);
+}
 static size_t item_count(void) {return panel && panel->display_items?panel->display_count:phone?phone->count:disk?disk->count:0;}
 static size_t item_selected(void) {return panel && panel->display_items?panel->display_selected:phone?phone->selected:disk?disk->selected:0;}
 static int get_item(size_t index,psmtp_ui_item *out) {
@@ -757,6 +776,7 @@ void psmtp_console_render(uint32_t *frame,const diag_log *log,size_t scroll,cons
         psmtp_console_selection background=*s;background.index=s->view==PSMTP_VIEW_SETTINGS?s->index:(size_t)s->settings_index;
         panel=&background;settings_page(status);panel=s;
         if(s->view!=PSMTP_VIEW_SETTINGS){ui_alpha(0,120,1920,831,RGB(0,0,0),150);if(s->view==PSMTP_VIEW_INSTALL_MODE)install_mode_overlay();else notice_overlay();}
+        else settings_dock();
         return;
     }
 #ifdef PSMTP_PRODUCTION

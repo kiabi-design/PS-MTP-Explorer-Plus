@@ -970,23 +970,26 @@ static int vantalink_switch_section(int direction) {
     else if(app.target.kind==PSMTP_LOCATION_USB)current=0;
     else if(app.target.kind==PSMTP_LOCATION_INTERNAL)current=1;
     else current=2;
-    next=(current+direction+4)%4;
-    if(next==3) {
-        app.drawer=0;app.drawer_settings=0;
-        explorer_menu(1);
-        return 1;
-    }
-    for(i=0;i<(int)app.locations.count;++i) {
-        if(app.locations.entries[i].kind==kinds[next]) {
-            app.locations.active=app.locations.selected=(size_t)i;
-            app.target=app.locations.entries[i];
-            app.drawer=app.drawer_settings=0;
-            app.switch_requested=1;
-            multi_end();
+    /* Walk the dock in the requested direction, skipping unavailable devices. */
+    for(i=0;i<4;++i) {
+        next=(current+direction+4)%4;
+        current=next;
+        if(next==3) {
+            app.drawer=0;app.drawer_settings=0;
+            explorer_menu(1);
             return 1;
         }
+        for(int j=0;j<(int)app.locations.count;++j) {
+            if(app.locations.entries[j].kind==kinds[next]) {
+                app.locations.active=app.locations.selected=(size_t)j;
+                app.target=app.locations.entries[j];
+                app.drawer=app.drawer_settings=0;
+                app.switch_requested=1;
+                multi_end();
+                return 1;
+            }
+        }
     }
-    snprintf(app.status,sizeof(app.status),"%s",next==0?"USB storage is not connected.":next==1?"Internal storage is unavailable.":"Phone is not connected.");
     return 1;
 }
 static int shared_controls(uint32_t buttons) {
