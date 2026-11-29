@@ -851,14 +851,6 @@ static void idle_refresh(void){
     }
     if(!rc && changed){psmtp_preview_invalidate();fprintf(app.stream,"stage=directory-auto-refresh location=%d changed=1\n",app.target.kind);}
 }
-static void sort_picker(void){
-    psmtp_console_selection s={0};s.view=PSMTP_VIEW_SORT;s.index=(size_t)app.sort_mode;(void)psmtp_screen_buttons();
-    for(;;){uint32_t buttons;int rc=0;if(app.monitor_live)(void)poll_devices(0);draw_ui(&app.ring,0,"Choose a sort order.",1,app.scan_status,&s,NULL);
-        if(psmtp_screen_error() || !psmtp_screen_pad_ready() || app.phone_detached)break;buttons=read_buttons();if(buttons&(ORBIS_PAD_BUTTON_CIRCLE|ORBIS_PAD_BUTTON_OPTIONS))break;
-        if((buttons&ORBIS_PAD_BUTTON_UP) && s.index)--s.index;if((buttons&ORBIS_PAD_BUTTON_DOWN) && s.index+1<PSMTP_SORT_COUNT)++s.index;
-        if(buttons&ORBIS_PAD_BUTTON_CROSS){if(app.phone_current)rc=mtp_nav_sort(app.phone_current,(int)s.index);else if(app.local_current)psmtp_local_sort(app.local_current,(int)s.index);if(!rc){app.sort_mode=(int)s.index;save_preferences();}else strcpy(app.status,"Could not sort this folder. Refresh and retry.");break;}sceKernelUsleep(1000);
-    }(void)psmtp_screen_buttons();
-}
 static void installation_mode_picker(void){psmtp_console_selection s={0};s.view=PSMTP_VIEW_INSTALL_MODE;s.index=(size_t)app.install_mode;(void)psmtp_screen_buttons();
     for(;;){uint32_t buttons;if(app.monitor_live)(void)poll_devices(0);draw_ui(&app.ring,0,"Choose how phone packages are installed.",1,app.scan_status,&s,NULL);if(psmtp_screen_error() || !psmtp_screen_pad_ready())break;
         buttons=read_buttons();if(buttons&(ORBIS_PAD_BUTTON_CIRCLE|ORBIS_PAD_BUTTON_OPTIONS))break;
@@ -962,7 +954,6 @@ static void explorer_menu(int settings) {
     if(settings)app.settings_open=0;
     (void)psmtp_screen_buttons();
 }
-static size_t selected_index(void) {return app.phone_current?app.phone_current->selected:app.local_current?app.local_current->selected:0;}
 static uint32_t file_buttons(void) {uint32_t buttons=read_buttons();if(app.open_requested) {app.open_requested=0;buttons|=ORBIS_PAD_BUTTON_CROSS;}return buttons;}
 static void explorer_menu(int);
 static int vantalink_switch_section(int direction) {
