@@ -974,12 +974,12 @@ static int shared_controls(uint32_t buttons) {
         if(buttons&ORBIS_PAD_BUTTON_CROSS){if(app.toolbar_focus<3){app.list_view=app.toolbar_focus==2;save_preferences();}else sort_picker();return 1;}
         return 1;
     }
-    if(!app.drawer && (buttons&ORBIS_PAD_BUTTON_UP) && selected_index()<(app.list_view?1u:4u)){app.toolbar_focus=app.list_view?2:1;return 1;}
+    if(!app.drawer && (buttons&ORBIS_PAD_BUTTON_UP) && selected_index()<(app.list_view?1u:6u)){app.toolbar_focus=app.list_view?2:1;return 1;}
     if(buttons&ORBIS_PAD_BUTTON_L3) {app.list_view=!app.list_view;save_preferences();return 1;}
     if(buttons&ORBIS_PAD_BUTTON_OPTIONS) {if(!(app.drawer && app.drawer_settings))explorer_menu(0);return 1;}
     if(!app.drawer && (buttons&ORBIS_PAD_BUTTON_TRIANGLE)) {explorer_menu(0);return 1;}
     if(buttons&ORBIS_PAD_BUTTON_TOUCH_PAD) {if(app.drawer) app.refresh_requested=1;else refresh_folder();return 1;}
-    if((buttons&ORBIS_PAD_BUTTON_LEFT) && !app.drawer && (app.list_view || selected_index()%4==0)) {app.drawer=1;app.drawer_settings=0;app.locations.selected=app.locations.active;return 1;}
+    if((buttons&ORBIS_PAD_BUTTON_LEFT) && !app.drawer && (app.list_view || selected_index()%6==0)) {app.drawer=1;app.drawer_settings=0;app.locations.selected=app.locations.active;return 1;}
     if(!app.drawer) return 0;
     if(app.drawer_settings && (buttons&ORBIS_PAD_BUTTON_RIGHT))return 1;
     if(app.drawer_settings && (buttons&ORBIS_PAD_BUTTON_CROSS)) {explorer_menu(1);return 1;}
@@ -2130,12 +2130,12 @@ static int browse(void *unused,mtp_client *client,FILE *out) {
         else if(buttons&(ORBIS_PAD_BUTTON_LEFT|ORBIS_PAD_BUTTON_RIGHT|ORBIS_PAD_BUTTON_UP|ORBIS_PAD_BUTTON_DOWN|ORBIS_PAD_BUTTON_L1|ORBIS_PAD_BUTTON_R1|ORBIS_PAD_BUTTON_CROSS|ORBIS_PAD_BUTTON_CIRCLE|ORBIS_PAD_BUTTON_L2|ORBIS_PAD_BUTTON_R2|ORBIS_PAD_BUTTON_TRIANGLE)) {
             if(buttons&ORBIS_PAD_BUTTON_CIRCLE) rc=mtp_nav_back(nav);
             else if(buttons&ORBIS_PAD_BUTTON_CROSS) rc=mtp_nav_enter(nav);
-            else if(buttons&ORBIS_PAD_BUTTON_UP) rc=mtp_nav_move(nav,app.list_view?-1:-4);
-            else if(buttons&ORBIS_PAD_BUTTON_DOWN) rc=mtp_nav_move(nav,app.list_view?1:4);
+            else if(buttons&ORBIS_PAD_BUTTON_UP) rc=mtp_nav_move(nav,app.list_view?-1:-6);
+            else if(buttons&ORBIS_PAD_BUTTON_DOWN) rc=mtp_nav_move(nav,app.list_view?1:6);
             else if(buttons&ORBIS_PAD_BUTTON_LEFT) rc=mtp_nav_move(nav,-1);
             else if(buttons&ORBIS_PAD_BUTTON_RIGHT) rc=mtp_nav_move(nav,1);
-            else if(buttons&ORBIS_PAD_BUTTON_L1) rc=mtp_nav_move(nav,app.list_view?-16:-12);
-            else if(buttons&ORBIS_PAD_BUTTON_R1) rc=mtp_nav_move(nav,app.list_view?16:12);
+            else if(buttons&ORBIS_PAD_BUTTON_L1) rc=mtp_nav_move(nav,app.list_view?-16:-24);
+            else if(buttons&ORBIS_PAD_BUTTON_R1) rc=mtp_nav_move(nav,app.list_view?16:24);
             else if(buttons&ORBIS_PAD_BUTTON_L2) rc=nav->storage_index?mtp_nav_storage(nav,nav->storage_index-1):0;
             else if(buttons&ORBIS_PAD_BUTTON_R2) rc=nav->storage_index+1<nav->storage_count?mtp_nav_storage(nav,nav->storage_index+1):0;
             else rc=mtp_nav_refresh(nav);
@@ -2178,7 +2178,7 @@ static void activate_local(psmtp_local_browser *local) {
 }
 static void local_step(psmtp_local_browser *local,uint32_t buttons) {
     if(app.exit_requested)return;
-    int rc;size_t stride=app.list_view?1:4,page=app.list_view?16:12;size_t step=buttons&ORBIS_PAD_BUTTON_L1?page:buttons&ORBIS_PAD_BUTTON_LEFT?1:stride;
+    int rc;size_t stride=app.list_view?1:6,page=app.list_view?16:24;size_t step=buttons&ORBIS_PAD_BUTTON_L1?page:buttons&ORBIS_PAD_BUTTON_LEFT?1:stride;
     if(buttons&(ORBIS_PAD_BUTTON_UP|ORBIS_PAD_BUTTON_L1|ORBIS_PAD_BUTTON_LEFT)) local->selected=step>local->selected?0:local->selected-step;
     step=buttons&ORBIS_PAD_BUTTON_R1?page:buttons&ORBIS_PAD_BUTTON_RIGHT?1:stride;
     if((buttons&(ORBIS_PAD_BUTTON_DOWN|ORBIS_PAD_BUTTON_R1|ORBIS_PAD_BUTTON_RIGHT)) && local->count) local->selected=step>local->count-1-local->selected?local->count-1:local->selected+step;

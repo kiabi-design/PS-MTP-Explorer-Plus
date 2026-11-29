@@ -130,7 +130,7 @@ int psmtp_preview_close(FILE *log){
     __atomic_store_n(&preview.state,0,__ATOMIC_RELEASE);return 0;
 }
 void psmtp_preview_frame(const psmtp_location *location,const mtp_navigator *phone,const psmtp_local_browser *local,int list,int allow,uint64_t now){
-    size_t selected=phone?phone->selected:local?local->selected:0,count=phone?phone->count:local?local->count:0,limit=list?16:12,first=selected/limit*limit,k;request r;
+    size_t selected=phone?phone->selected:local?local->selected:0,count=phone?phone->count:local?local->count:0,limit=list?16:24,first=selected/limit*limit,k;request r;
     if(state()==3 && preview.native_error && preview.log){int32_t native=preview.native_error;int error=preview.result.error;preview.native_error=0;fprintf(preview.log,"stage=preview-read status=%d native-rc=0x%08x names-in-log=0\n",error,(unsigned)native);}
     if(state()==3 && __atomic_load_n(&preview.cancel,__ATOMIC_ACQUIRE)){psmtp_metadata_free(&preview.result);__atomic_store_n(&preview.state,0,__ATOMIC_RELEASE);}
     if(state()==3){unsigned i,slot=0;

@@ -38,10 +38,6 @@ static int show_names;
 static int reference_theme(void){return !panel || panel->theme!=PSMTP_THEME_CLASSIC;}
 static const psmtp_location *active(void) {return devices && devices->count?&devices->entries[devices->active]:NULL;}
 static void bytes_text(char *out,size_t cap,uint64_t bytes) {char *p;psmtp_ui_size(out,cap,bytes);p=strstr(out,".0 ");if(p) memmove(p,p+2,strlen(p+2)+1);}
-static void chevron(int x,int y,int down,uint32_t c) {
-    if(down) {ui_line(x,y,x+8,y+8,2,c,255);ui_line(x+8,y+8,x+16,y,2,c,255);}
-    else {ui_line(x,y,x+7,y+8,2,c,255);ui_line(x+7,y+8,x,y+16,2,c,255);}
-}
 static void text_lines(int x,int y,int size,int width,int lines,const char *s,uint32_t color) {
     char copy[512];size_t n=0;int line=0;if(!s) return;s=ui_translate(s);
     while(*s && line<lines) {
@@ -167,20 +163,19 @@ static void sidebar(void) {
     if(last<count)ui_text(48,settings_y+86,17,280,"More devices below",MUTED);
 }
 static void toolbar(void) {
-    char path[256]="";const char *leaf;
-
-    if(!(panel && panel->display_items)) {
-        if(phone && phone->parent!=MTP_ROOT) snprintf(path,sizeof(path),"%s",phone->folder_name);
-        else if(disk && strcmp(disk->path,disk->root)) {leaf=strrchr(disk->path,'/');snprintf(path,sizeof(path),"%s",leaf?leaf+1:disk->path);}
-        if(path[0] && !(panel && panel->multi_mode))ui_text(411,160,25,580,path,MUTED);
-    }
-    if(panel && panel->multi_mode){char count[48];snprintf(count,sizeof(count),"%zu selected",panel->marked_count);ui_text(411,160,25,500,count,WHITE);}
-    ui_box(panel && panel->list_view?1106:1033,154,55,52,3,
-        reference_theme()?0x36a4a7b3u:RGB(30,29,33),reference_theme()?RGB(67,65,70):RGB(47,44,49),1);
-    ui_rect(1049,168,10,10,WHITE);ui_rect(1063,168,10,10,WHITE);ui_rect(1049,182,10,10,WHITE);ui_rect(1063,182,10,10,WHITE);
-    {int i;for(i=0;i<3;++i) {ui_rect(1120,168+i*10,4,4,WHITE);ui_rect(1130,168+i*10,17,3,WHITE);}}
-    {char label[64];snprintf(label,sizeof(label),"Sort: %s",psmtp_ui_sort_label(panel?panel->sort_mode:0));ui_text(1193,162,22,240,label,WHITE);}chevron(1425,176,1,WHITE);
-    if(panel && panel->toolbar_focus){int focus=panel->toolbar_focus;ui_box(focus==1?1033:focus==2?1106:1180,150,focus==3?266:55,60,5,0,WHITE,3);}
+    char path[512]="";const char *leaf;
+    if(panel && panel->multi_mode)snprintf(path,sizeof(path),"%zu selected",panel->marked_count);
+    else if(panel && panel->path && panel->path[0])snprintf(path,sizeof(path),"%s",panel->path);
+    else if(phone && phone->folder_name[0])snprintf(path,sizeof(path),"%s",phone->folder_name);
+    else if(disk && disk->path[0] && strcmp(disk->path,disk->root)){leaf=strrchr(disk->path,'/');snprintf(path,sizeof(path),"%s",leaf?leaf+1:disk->path);}
+    else if(active())snprintf(path,sizeof(path),"%s",device_name(devices->active));
+    ui_text(94,151,27,1080,path[0]?path:"Choose a storage device",WHITE);
+    ui_rect(94,192,1732,1,RGB(35,48,66));
+    ui_box(1512,137,58,48,5,panel && panel->list_view?RGB(18,25,35):RGB(11,16,24),panel && panel->list_view?RGB(45,174,255):RGB(43,57,75),2);
+    ui_box(1580,137,58,48,5,panel && !panel->list_view?RGB(18,25,35):RGB(11,16,24),panel && !panel->list_view?RGB(45,174,255):RGB(43,57,75),2);
+    {int i;for(i=0;i<3;++i){ui_rect(1527,148+i*9,8,3,WHITE);ui_rect(1541,148+i*9,15,3,WHITE);}ui_rect(1596,148,12,12,WHITE);ui_rect(1614,148,12,12,WHITE);ui_rect(1596,164,12,12,WHITE);ui_rect(1614,164,12,12,WHITE);}
+    {char label[64];snprintf(label,sizeof(label),"Sort: %s",psmtp_ui_sort_label(panel?panel->sort_mode:0));ui_text(1660,148,20,165,label,MUTED);}
+    if(panel && panel->toolbar_focus){int focus=panel->toolbar_focus;ui_box(focus==1?1510:focus==2?1578:1654,133,focus==3?180:62,56,5,0,WHITE,3);}
 }
 static size_t item_count(void) {return panel && panel->display_items?panel->display_count:phone?phone->count:disk?disk->count:0;}
 static size_t item_selected(void) {return panel && panel->display_items?panel->display_selected:phone?phone->selected:disk?disk->selected:0;}
@@ -194,15 +189,8 @@ static int get_item(size_t index,psmtp_ui_item *out) {
     } else if(disk) {const psmtp_local_entry *e=&disk->entries[index];out->name=e->name;out->modified=e->modified;out->bytes=e->bytes;out->folder=e->folder;}
     if(!show_names) out->name="Name hidden";return out->name!=NULL;
 }
-static const psmtp_metadata *current_metadata;
 static const psmtp_metadata *metadata_at(size_t i){return panel && panel->metadata?panel->metadata(panel->metadata_user,i):NULL;}
 static int item_marked(size_t index){return panel && panel->multi_mode && panel->marked && panel->marked(index);}
-static void file_art(const psmtp_ui_item *item,int x,int y,int width,int height) {
-    if(current_metadata && current_metadata->image){ui_image(current_metadata->image,current_metadata->image_width,current_metadata->image_height,x+8,y+4,width-16,height-8);return;}
-    if(item->folder) ui_art(UI_FOLDER,x+(width-124)/2,y+(height-101)/2,124,101,0);
-    else if(item->thumbnail>=UI_THUMB_PKG && item->thumbnail<=UI_THUMB_VIDEO) {int w=item->thumbnail==UI_THUMB_PKG?164:218;ui_art(item->thumbnail,x+(width-w)/2,y+(height-120)/2,w,120,0);}
-    else ui_file_icon(psmtp_ui_file_kind(item->name,0),x+(width-108)/2,y+(height-108)/2,108);
-}
 static void multi_highlight(int x,int y,int width,int height,int radius,int focused) {
     static const uint32_t fill[PSMTP_THEME_COUNT]={
         [PSMTP_THEME_LIGHT]=UI_RGB(87,80,96),[PSMTP_THEME_DARK]=UI_RGB(57,52,67),
@@ -217,30 +205,42 @@ static void multi_highlight(int x,int y,int width,int height,int radius,int focu
     ui_box(x,y,width,height,radius,fill[theme],focused?WHITE:edge[theme],focused?3:1);
 }
 static void grid_tile(size_t position,int selected,const psmtp_ui_item *item,int marked) {
-    int x=404+(int)(position%4)*264,y=226+(int)(position/4)*232;char meta[80];
-    int height=item->folder?216:228;
-    if(reference_theme() && position%4==3)++x;
-    if(marked)multi_highlight(x,y,248,height,selected?7:3,selected);
-    else if(reference_theme()){
-        ui_explorer_card((unsigned)position,x,y,248,height,selected && panel && panel->theme==PSMTP_THEME_DARK?7:2,selected);
-    }else {
-        ui_box(x,y,248,height,selected?7:3,RGB(34,31,32),selected?RGB(214,203,206):RGB(44,41,43),selected?3:1);
-        if(selected)ui_box(x+4,y+4,240,height-8,3,RGB(36,32,33),0,0);
-    }
-    file_art(item,x,y+(item->folder?22:17),248,120);
-    int name_width=reference_theme()?240:220;
-    int name_size=reference_theme() && psmtp_font_width(item->name,28)<=name_width?28:26;
-    ui_center(x+(248-name_width)/2,y+(item->folder?135:151),name_size,name_width,item->name,WHITE);
-    if(item->folder) {if(item->items_known) snprintf(meta,sizeof(meta),"%zu items",item->items);else strcpy(meta,"Folder");}
-    else if(item->unknown) strcpy(meta,"Size unavailable");else bytes_text(meta,sizeof(meta),item->bytes);
-    ui_text(x+20,y+(item->folder?175:193),22,214,meta,MUTED);
+    int x=88+(int)(position%6)*290,y=210+(int)(position/6)*164;
+    const int width=274,height=152;char meta[80];
+    if(marked)multi_highlight(x,y,width,height,7,selected);
+    else ui_box(x,y,width,height,7,selected?RGB(10,24,39):RGB(10,13,19),selected?RGB(45,174,255):RGB(39,49,63),selected?4:1);
+    if(selected)ui_box(x+5,y+5,width-10,height-10,5,RGB(8,17,28),RGB(25,83,126),1);
+    if(item->folder)ui_art(UI_FOLDER,x+(width-82)/2,y+13,82,66,0);
+    else if(item->thumbnail>=UI_THUMB_PKG && item->thumbnail<=UI_THUMB_VIDEO)ui_art(item->thumbnail,x+(width-84)/2,y+11,84,66,0);
+    else ui_file_icon(psmtp_ui_file_kind(item->name,0),x+(width-62)/2,y+14,62);
+    {int name_size=psmtp_font_width(item->name,22)<=width-18?22:19;ui_center(x+8,y+87,name_size,width-16,item->name,WHITE);}
+    if(item->folder){if(item->items_known)snprintf(meta,sizeof(meta),"%zu items",item->items);else strcpy(meta,"Folder");}
+    else if(item->unknown)strcpy(meta,"Size unavailable");else bytes_text(meta,sizeof(meta),item->bytes);
+    ui_center(x+8,y+119,17,width-16,meta,MUTED);
 }
 static void list_row(size_t position,int selected,const psmtp_ui_item *item,int marked) {
-    int y=266+(int)position*39;char size[48];
-    if(marked)multi_highlight(404,y-3,1040,38,3,selected);
-    else if(selected)ui_box(404,y-3,1040,38,3,RGB(63,58,61),RGB(205,198,202),2);
-    ui_file_icon(psmtp_ui_file_kind(item->name,item->folder),419,y+1,28);ui_text(466,y,25,590,item->name,WHITE);ui_text(1081,y+2,21,160,psmtp_ui_kind(item->name,item->folder),MUTED);
-    if(item->folder) strcpy(size,"--");else if(item->unknown) strcpy(size,"Unavailable");else bytes_text(size,sizeof(size),item->bytes);ui_text(1284,y+2,22,150,size,WHITE);
+    int y=228+(int)position*39;char size[48];
+    if(marked)multi_highlight(88,y-3,1738,37,4,selected);
+    else if(selected)ui_box(88,y-3,1738,37,4,RGB(10,24,39),RGB(45,174,255),2);
+    ui_file_icon(psmtp_ui_file_kind(item->name,item->folder),108,y+2,27);
+    ui_text(158,y,23,1050,item->name,WHITE);ui_text(1250,y+2,19,220,psmtp_ui_kind(item->name,item->folder),MUTED);
+    if(item->folder)strcpy(size,"--");else if(item->unknown)strcpy(size,"Unavailable");else bytes_text(size,sizeof(size),item->bytes);
+    ui_text(1510,y+2,19,260,size,WHITE);
+}
+static void bottom_navigation(void) {
+    int x=570,y=884,w=780,h=58;int active_kind=active()?active()->kind:-1;
+    ui_shadow(x,y,w,h,28);ui_box(x,y,w,h,28,RGB(8,12,19),RGB(39,55,76),2);
+    ui_box(x+10,y+8,182,42,22,active_kind==PSMTP_LOCATION_USB?RGB(17,42,65):RGB(11,17,26),active_kind==PSMTP_LOCATION_USB?RGB(45,174,255):0,active_kind==PSMTP_LOCATION_USB?2:0);
+    ui_box(x+202,y+8,182,42,22,active_kind==PSMTP_LOCATION_INTERNAL?RGB(17,42,65):RGB(11,17,26),active_kind==PSMTP_LOCATION_INTERNAL?RGB(45,174,255):0,active_kind==PSMTP_LOCATION_INTERNAL?2:0);
+    ui_box(x+394,y+8,182,42,22,active_kind==PSMTP_LOCATION_PHONE?RGB(17,42,65):RGB(11,17,26),active_kind==PSMTP_LOCATION_PHONE?RGB(45,174,255):0,active_kind==PSMTP_LOCATION_PHONE?2:0);
+    ui_art(UI_USB,x+27,y+16,26,27,active_kind==PSMTP_LOCATION_USB?WHITE:MUTED);
+    ui_art(UI_DRIVE,x+218,y+16,27,27,active_kind==PSMTP_LOCATION_INTERNAL?WHITE:MUTED);
+    ui_art(UI_PHONE,x+410,y+15,25,29,active_kind==PSMTP_LOCATION_PHONE?WHITE:MUTED);
+    ui_text(x+62,y+18,18,120,"USB",active_kind==PSMTP_LOCATION_USB?WHITE:MUTED);
+    ui_text(x+254,y+18,18,120,"Internal",active_kind==PSMTP_LOCATION_INTERNAL?WHITE:MUTED);
+    ui_text(x+446,y+18,18,120,"Phone",active_kind==PSMTP_LOCATION_PHONE?WHITE:MUTED);
+    ui_art(UI_SETTINGS,x+615,y+14,30,30,WHITE);ui_text(x+650,y+18,18,105,"Settings",WHITE);
+    ui_button(UI_BTN_L1,510,y+13,31,MUTED);ui_button(UI_BTN_R1,1362,y+13,31,MUTED);
 }
 static void modified_text(const char *value,char *date,size_t date_cap,char *clock,size_t clock_cap) {
     static const char *months[]={"Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"};int year,month,day,hour,minute;
@@ -248,38 +248,13 @@ static void modified_text(const char *value,char *date,size_t date_cap,char *clo
     if(!value || sscanf(value,"%4d%2d%2dT%2d%2d",&year,&month,&day,&hour,&minute)!=5 || month<1 || month>12 || day<1 || day>31 || hour<0 || hour>23 || minute<0 || minute>59) return;
     snprintf(date,date_cap,"%s %d, %d",months[month-1],day,year);snprintf(clock,clock_cap,"%d:%02d %s",hour%12?hour%12:12,minute,hour>=12?"PM":"AM");
 }
-static void details(const psmtp_ui_item *input) {
-    psmtp_ui_item value=*input;const psmtp_ui_item *item=&value;const psmtp_metadata *m=current_metadata;
-    if(m && m->items_known){value.items_known=1;value.items=(size_t)m->items;}
-    char count[64],size[64],date[64],clock[48];int offset=psmtp_font_width(item->name,33)>342?42:0;
-    if(reference_theme())ui_explorer_card(12,1516,166,360,264,3,0);else ui_box(1516,166,360,264,1,RGB(31,29,30),RGB(44,40,42),1);
-    if(item->folder) ui_art(UI_FOLDER,1600,235,192,156,0);else file_art(item,1516,190,360,218);
-    text_lines(1532,438,33,342,2,item->name,WHITE);ui_rect(1516,509+offset,360,1,RGB(64,59,63));
-    uint32_t detail=reference_theme()?MUTED:WHITE;
-    ui_text(1535,534+offset,25,160,"Type",detail);ui_text(1703,534+offset,25,178,psmtp_ui_kind(item->name,item->folder),detail);
-    if(item->folder) {ui_text(1535,582+offset,25,160,"Items",detail);if(item->items_known) snprintf(count,sizeof(count),"%zu",item->items);else strcpy(count,"Not counted");ui_text(1703,582+offset,25,175,count,item->items_known?detail:MUTED);}
-    ui_text(1535,(item->folder?628:587)+offset,25,160,"Size",detail);
-    if(item->folder && (!(panel && panel->display_items) || !item->items_known)) strcpy(size,"--");else if(item->unknown) strcpy(size,"Unavailable");else bytes_text(size,sizeof(size),item->bytes);ui_text(1703,(item->folder?628:587)+offset,25,175,size,detail);
-    if(item->folder && panel && panel->display_items && item->items_known) ui_text(1703,660+offset,24,175,"(on disk)",detail);
-    modified_text(item->modified,date,sizeof(date),clock,sizeof(clock));ui_text(1535,724+offset,25,160,"Modified",detail);ui_text(1703,724+offset,24,175,date,strcmp(date,"Unavailable")?detail:MUTED);ui_text(1703,756+offset,24,175,clock,detail);
-    if(m){char extra[128];int y=804+offset;
-        if(m->title[0]){ui_text(1535,y,23,342,m->title,WHITE);y+=34;}
-        if(m->title_id[0]){snprintf(extra,sizeof(extra),"%s  %s",m->title_id,m->version);ui_text(1535,y,21,342,extra,MUTED);y+=32;}
-        if(m->width && m->height){snprintf(extra,sizeof(extra),"%u x %u%s%s",m->width,m->height,m->codec[0]?"  ":"",m->codec);ui_text(1535,y,23,342,extra,WHITE);y+=32;}
-        if(m->duration_ms){snprintf(extra,sizeof(extra),"Duration  %llu:%02llu",(unsigned long long)(m->duration_ms/60000),(unsigned long long)(m->duration_ms/1000%60));ui_text(1535,y,23,342,extra,WHITE);}
-    }
-}
 static void explorer(const char *status) {
-    size_t count=item_count(),selected=item_selected(),first,i,limit=panel && panel->list_view?16:12;psmtp_ui_item item;toolbar();first=(selected/limit)*limit;
-    if(panel && panel->list_view) {ui_text(466,228,20,500,"Name",MUTED);ui_text(1081,228,20,160,"Type",MUTED);ui_text(1284,228,20,150,"Size",MUTED);ui_rect(404,258,1040,1,LINE);}
-    for(i=first;i<count && i<first+limit;++i)if(get_item(i,&item)){
-        current_metadata=metadata_at(i);
-        int marked=item_marked(i);
-        if(panel && panel->list_view)list_row(i-first,i==selected,&item,marked);else grid_tile(i-first,i==selected,&item,marked);
-    }
-    if(!count) {ui_art(UI_FOLDER,860,420,112,91,0);ui_center(420,547,31,1000,disk && disk->error?"Could not open this folder":active()?"This folder is empty":"Choose a storage device",WHITE);control_hint(420,602,24,1000,disk && disk->error?"Check storage access, or choose another device.":active()?"Press Circle to go back.":"Connect a phone or USB drive to begin.",MUTED);}
-    current_metadata=metadata_at(selected);
-    if(panel && panel->detail_override) details(panel->detail_override);else if(get_item(selected,&item)) details(&item);else {ui_box(1516,166,360,264,1,RGB(31,29,30),RGB(44,40,42),1);ui_art(UI_FOLDER,1600,235,192,156,0);ui_text(1532,446,31,344,"Nothing selected",MUTED);}footer(panel && panel->transfer_active?2:0,status);
+    size_t count=item_count(),selected=item_selected(),first,i;size_t limit=panel && panel->list_view?16:24;psmtp_ui_item item;
+    toolbar();first=(selected/limit)*limit;
+    if(panel && panel->list_view){ui_text(158,204,18,900,"Name",MUTED);ui_text(1250,204,18,220,"Type",MUTED);ui_text(1510,204,18,260,"Size",MUTED);ui_rect(88,222,1738,1,RGB(35,48,66));}
+    for(i=first;i<count && i<first+limit;++i)if(get_item(i,&item)){if(panel && panel->list_view)list_row(i-first,i==selected,&item,item_marked(i));else grid_tile(i-first,i==selected,&item,item_marked(i));}
+    if(!count){ui_art(UI_FOLDER,900,405,112,91,0);ui_center(360,535,30,1200,disk && disk->error?"Could not open this folder":active()?"This folder is empty":"Choose a storage device",WHITE);control_hint(360,590,23,1200,disk && disk->error?"Check storage access, or choose another device.":active()?"Press Circle to go back.":"Connect a phone or USB drive to begin.",MUTED);}
+    bottom_navigation();footer(panel && panel->transfer_active?2:0,status);
 }
 static void menu_overlay(void) {
     static const char *const context[]={"Open","New Folder","Copy","Move","Paste","Rename","Delete","Properties","Extract","Compress","Exit PSMTP"};static const int icons[]={UI_FOLDER,UI_FOLDER,UI_COPY,UI_MOVE,UI_COPY,UI_RENAME,UI_DELETE,UI_INFO,UI_FOLDER,UI_DOCUMENT,UI_SETTINGS};
@@ -709,7 +684,7 @@ static void new_scene(void){if(!++scene_generation)++scene_generation;dirty_rect
 static uint64_t busy_hash(uint64_t h,const void *v,size_t n){const unsigned char *p=v;while(n--){h^=*p++;h*=UINT64_C(1099511628211);}return h;}
 static uint64_t busy_text(uint64_t h,const char *s){return busy_hash(h,s?s:"",s?strlen(s)+1:1);}
 static uint64_t busy_key(const char *status){
-    uint64_t h=UINT64_C(14695981039346656037);size_t count=item_count(),selected=item_selected(),limit=panel->list_view?16:12,first=(selected/limit)*limit,i;
+    uint64_t h=UINT64_C(14695981039346656037);size_t count=item_count(),selected=item_selected(),limit=panel->list_view?16:24,first=(selected/limit)*limit,i;
     int fields[]={panel->view,panel->copy_mode,panel->transfer_active,panel->list_view,panel->drawer_focus,panel->drawer_settings,panel->toolbar_focus,panel->sort_mode,panel->can_select,panel->can_paste,panel->can_create,panel->rename_allowed,panel->install_mode,panel->usb_download,show_names,panel->metadata_revision_known,panel->theme};
     h=busy_hash(h,&panel->busy_epoch,sizeof(panel->busy_epoch));h=busy_hash(h,fields,sizeof(fields));h=busy_hash(h,&count,sizeof(count));h=busy_hash(h,&selected,sizeof(selected));
     h=busy_hash(h,&panel->multi_mode,sizeof(panel->multi_mode));
@@ -798,12 +773,13 @@ void psmtp_console_render(uint32_t *frame,const diag_log *log,size_t scroll,cons
 #ifdef PSMTP_PRODUCTION
     (void)log;(void)scroll;
 #endif
-    sidebar();
+    
 #ifndef PSMTP_PRODUCTION
     if(s && s->view==PSMTP_VIEW_LOGS) logs_view(log,scroll);
     else
 #endif
     {explorer(status);
+        if(s && s->drawer_focus)sidebar();
         if(s && s->view==PSMTP_VIEW_COMPRESS){compression_overlay();return;}
         if(busy){if(!busy_cache.pixels)busy_cache.pixels=malloc(BUSY_PIXELS*4);
             if(busy_cache.pixels){busy_rectangle(frame,1);busy_cache.frame=frame;busy_cache.key=key;busy_cache.valid=1;}}

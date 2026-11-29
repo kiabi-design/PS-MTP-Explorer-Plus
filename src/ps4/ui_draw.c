@@ -704,20 +704,12 @@ static void reference_backdrop(int settings) {
     int dark=theme==PSMTP_THEME_DARK || theme==PSMTP_THEME_GLASS;
     uint32_t edge=theme==PSMTP_THEME_GLASS?UI_RGB(49,91,112):dark?UI_RGB(28,48,72):UI_RGB(73,75,90);
     if(theme==PSMTP_THEME_DARK) {
-        /* VantaLink: near-black PS4 System UI with restrained blue separators. */
-        ui_rect(0,0,W,H,UI_RGB(4,6,10));
-        ui_rect(0,0,W,121,UI_RGB(9,13,20));
-        ui_rect(0,951,W,129,UI_RGB(7,10,16));
-        if(settings) ui_rect(0,122,W,828,UI_RGB(5,8,13));
-        else {
-            ui_rect(0,122,363,828,UI_RGB(8,11,17));
-            ui_rect(364,122,1114,828,UI_RGB(5,7,12));
-            ui_rect(1479,122,441,828,UI_RGB(8,11,17));
-            ui_rect(363,122,1,828,UI_RGB(20,43,68));
-            ui_rect(1478,122,1,828,UI_RGB(20,43,68));
-        }
-        ui_rect(0,121,W,1,UI_RGB(25,47,72));
-        ui_rect(0,950,W,1,UI_RGB(25,47,72));
+        /* VantaLink: unified near-black workspace inspired by PS4 System UI. */
+        ui_rect(0,0,W,H,UI_RGB(2,3,6));
+        ui_rect(0,0,W,121,UI_RGB(5,7,12));
+        ui_rect(0,951,W,129,UI_RGB(4,6,10));
+        ui_rect(0,121,W,1,UI_RGB(24,42,64));
+        ui_rect(0,950,W,1,UI_RGB(24,42,64));
         return;
     }
     paint_gradient(dark?dark_header:light_header,17,4,0,0,W,122);
