@@ -12,7 +12,7 @@ typedef struct {
     uint32_t source_error;
     unsigned part_count;
     uint64_t part_percentages, source_speed;
-    int installing, paused;
+    int installing, paused, reconnecting;
     int wireless;
     char lan_address[16];
     unsigned char lan_qr[PSMTP_LAN_QR_BYTES];

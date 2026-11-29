@@ -485,7 +485,7 @@ static void usb_receiver_tick(uint64_t now){
         app.mount_probe=0;
         if(app.file)fflush(app.file);
         if(app.usb_receiver_report.offered && app.direct_download){
-            if(app.usb_receiver_report.paused)strcpy(app.status,"Download paused. Resume from your phone.");
+            if(app.usb_receiver_report.paused && !app.usb_receiver_report.source_error)strcpy(app.status,"Download paused with saved progress. Send the same link to continue.");
             else if(!rc){
                 strcpy(app.status,app.usb_receiver_report.installing?"Direct Install completed.":"Download saved in " PSMTP_DOWNLOAD_DISPLAY);
                 app.folder_poll=0;
@@ -547,19 +547,26 @@ static void usb_progress_dialog(void){
         if(now)usb_receiver_tick(now);
         if(!app.usb_receiver_running)break;
         (void)psmtp_work_snapshot(app.usb_receiver,&state);
-        if(state.phase!=MTP_COPY_RECEIVE && state.phase!=MTP_COPY_PUBLISH)break;
+        if(state.phase!=MTP_COPY_PREPARE && state.phase!=MTP_COPY_RECEIVE && state.phase!=MTP_COPY_PUBLISH)break;
         uint32_t buttons=read_buttons();
+        int system_paused=0;unsigned system_epoch=0;
+        psmtp_lifecycle_poll();psmtp_lifecycle_transfer_state(&system_paused,&system_epoch);
+        psmtp_work_system(app.usb_receiver,system_paused,system_epoch,psmtp_lifecycle_requested()!=0);
         if(app.exit_requested)break;
         if(buttons&ORBIS_PAD_BUTTON_CROSS){app.usb_progress_hidden=1;break;}
+        if((buttons&ORBIS_PAD_BUTTON_TRIANGLE) && !app.usb_receiver_report.installing)
+            psmtp_work_set_paused(app.usb_receiver,!state.pause_requested);
         if((buttons&(ORBIS_PAD_BUTTON_CIRCLE|ORBIS_PAD_BUTTON_OPTIONS)) && !psmtp_work_cancelled(app.usb_receiver))
             psmtp_work_cancel(app.usb_receiver);
         int cancel=psmtp_work_cancelled(app.usb_receiver);
-        if(progress_due(&ui,state.phase,state.done,state.total,now,buttons,cancel)){
+        (void)psmtp_work_snapshot(app.usb_receiver,&state);
+        if(progress_due(&ui,state.phase,state.done,state.total,now,buttons,cancel) || (buttons&ORBIS_PAD_BUTTON_TRIANGLE)){
             progress_values(&ui,state.phase,state.done,state.total,now,buttons,cancel);
             ui.cancelling=cancel;
-            draw_progress(&ui,now,cancel?"Cancelling download...":
+            draw_progress(&ui,now,cancel?"Cancelling download...":state.pause_requested?"Download paused. Press Triangle to continue; Circle cancels.":
+                __atomic_load_n(&app.usb_receiver_report.reconnecting,__ATOMIC_ACQUIRE)?"Internet connection lost. Waiting to resume the download...":
                 state.phase==MTP_COPY_PUBLISH?"Saving the verified file...":
-                ui.panel.wireless?"Receiving from Android over the LAN.":"Receiving from Android over USB.");
+                app.usb_receiver_report.installing?"Installing package. Pause is unavailable during installation.":"Downloading. Press Triangle to pause; Circle cancels.");
         }
         (void)psmtp_work_wait(app.usb_receiver,4);
     }

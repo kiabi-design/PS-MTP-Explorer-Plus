@@ -35,8 +35,10 @@ typedef struct {
     int capacity_query;
     uint32_t source_error;
     psmtp_https_stream *source;
-    uint64_t link_size;
+    uint64_t link_size,last_checkpoint;
     uint64_t durable;
+    psmtp_download_link source_link;
+    char *source_url,*source_agent,*source_referer,*source_cookie;
     char part[sizeof(PSMTP_DOWNLOAD_DIRECTORY) + 80];
     char checkpoint[sizeof(PSMTP_DOWNLOAD_DIRECTORY) + 80];
     char final[sizeof(PSMTP_DOWNLOAD_DIRECTORY) + PSMTP_DOWNLOAD_NAME_MAX + 1];
@@ -338,6 +340,16 @@ static void checkpoint_paths(usb_download *job, const char *name, uint64_t size,
     snprintf(job->checkpoint, sizeof(job->checkpoint), "%s/.%s.offset", PSMTP_DOWNLOAD_DIRECTORY, id);
 }
 
+static char *download_string_copy(const char *value) {
+    size_t n=value?strlen(value):0;char *copy=malloc(n+1);
+    if(!copy)return NULL;if(n)memcpy(copy,value,n);copy[n]=0;return copy;
+}
+static int reopen_link_at(usb_download *job) {
+    uint64_t total=job->link_size;
+    if(job->source)return MTP_STATE;
+    return psmtp_https_open_link(&job->source,&job->source_link,job->work,job->received,&total);
+}
+
 static int begin_resume(void *user, const char *name, uint64_t size, int install,
                         const uint8_t key[32], uint64_t maximum, uint64_t *offset) {
     usb_download *job = user;
@@ -458,6 +470,18 @@ static int write_file(void *user, const void *data, size_t length, uint64_t done
     }
     job->received = done;
     if (job->install) __atomic_store_n(&job->install->received, done, __ATOMIC_RELEASE);
+    if (job->source && !job->install_only && job->checkpoint[0]) {
+        int rc=psmtp_work_progress_passive(job->work,MTP_COPY_RECEIVE,done,total==UINT64_MAX?0:total);
+        if(rc)return MTP_CANCELLED;
+        if(psmtp_work_pause_requested(job->work)) {
+            rc=save_checkpoint(job,done);if(rc)return rc;
+            rc=psmtp_https_close(job->source);job->source=NULL;if(rc)return rc;
+            rc=psmtp_work_pause_point(job->work);if(rc)return rc;
+            if(job->link_size!=UINT64_MAX && job->received==job->link_size)return MTP_OK;
+            return reopen_link_at(job);
+        }
+        return psmtp_work_pause_point(job->work);
+    }
     return psmtp_work_progress(job->work, MTP_COPY_RECEIVE, done, total == UINT64_MAX ? 0 : total) ? MTP_CANCELLED : MTP_OK;
 }
 
@@ -556,11 +580,24 @@ static int publish_file(void *user, uint64_t size, const uint8_t digest[32]) {
 
 static int open_link(void *user, const char *name, uint64_t size, int install, const psmtp_download_link *link) {
     usb_download *job = user;
-    if (job->report) {
-        job->report->offered = 1;
-        job->report->installing = install;
+    uint8_t key[32];psmtp_sha256 hash;int rc;
+    if (job->report) { job->report->offered = 1; job->report->installing = install; }
+    job->source_url=download_string_copy(link->url);
+    job->source_agent=download_string_copy(link->agent);
+    job->source_referer=download_string_copy(link->referer);
+    job->source_cookie=download_string_copy(link->cookie);
+    if(!job->source_url||!job->source_agent||!job->source_referer||!job->source_cookie)return MTP_MEMORY;
+    job->source_link=(psmtp_download_link){job->source_url,job->source_agent,job->source_referer,job->source_cookie};
+    for(unsigned attempt=0;;++attempt){
+        rc=psmtp_https_open_link(&job->source,&job->source_link,job->work,0,&size);
+        if(!rc || (rc!=MTP_NO_INTERNET && rc!=MTP_TIMEOUT && rc!=MTP_IO) || psmtp_work_cancelled(job->work))break;
+        if(job->source){(void)psmtp_https_close(job->source);job->source=NULL;}
+        if(job->report)__atomic_store_n(&job->report->reconnecting,1,__ATOMIC_RELEASE);
+        fprintf(psmtp_work_log(job->work),"stage=download-initial-retry attempt=%u status=%d\n",attempt+1,rc);
+        if(psmtp_work_pause_point(job->work))return MTP_CANCELLED;
+        sceKernelUsleep(attempt<5?1000000:3000000);
     }
-    int rc = psmtp_https_open_link(&job->source, link, job->work, &size);
+    if (job->report)__atomic_store_n(&job->report->reconnecting,0,__ATOMIC_RELEASE);
     if (rc) {
         int http = psmtp_https_http_status(job->source);
         if (rc == MTP_RESPONSE && http >= 100 && http <= 599) job->source_error = PSMTP_DOWNLOAD_HTTP_STATUS + (uint32_t)http;
@@ -575,35 +612,31 @@ static int open_link(void *user, const char *name, uint64_t size, int install, c
         return rc;
     }
     if (install) {
-        uint8_t header[0x440];
-        size_t offset = 0;
-        while (offset < sizeof(header)) {
-            size_t n;
-            rc = psmtp_https_read(job->source, header + offset, sizeof(header) - offset, &n);
-            if (rc || !n) {
-                if (rc != MTP_CANCELLED) job->source_error = rc == MTP_NO_INTERNET ? PSMTP_DOWNLOAD_NO_INTERNET :
-                    rc == MTP_TIMEOUT ? PSMTP_DOWNLOAD_SOURCE_TIMEOUT :
-                    rc ? PSMTP_DOWNLOAD_SOURCE_CONNECT : PSMTP_DOWNLOAD_SOURCE_PKG;
-                if (job->report) job->report->source_error = job->source_error;
-                return rc ? rc : MTP_VERIFY;
-            }
-            offset += n;
+        uint8_t header[0x440];size_t offset=0;
+        while(offset<sizeof(header)){size_t n;rc=psmtp_https_read(job->source,header+offset,sizeof(header)-offset,&n);
+            if(rc||!n){if(rc!=MTP_CANCELLED)job->source_error=rc==MTP_NO_INTERNET?PSMTP_DOWNLOAD_NO_INTERNET:rc==MTP_TIMEOUT?PSMTP_DOWNLOAD_SOURCE_TIMEOUT:rc?PSMTP_DOWNLOAD_SOURCE_CONNECT:PSMTP_DOWNLOAD_SOURCE_PKG;
+                if(job->report)job->report->source_error=job->source_error;return rc?rc:MTP_VERIFY;}offset+=n;}
+        uint64_t package_size=0;for(unsigned i=0;i<8;++i)package_size=(package_size<<8)|header[0x430+i];
+        if(memcmp(header,"\x7f" "CNT",4)||package_size<0x2000||package_size>PSMTP_DOWNLOAD_MAX||(size!=UINT64_MAX&&package_size!=size)){
+            job->source_error=PSMTP_DOWNLOAD_SOURCE_PKG;if(job->report)job->report->source_error=job->source_error;return MTP_VERIFY;}
+        size=package_size;rc=begin_install(job,name,size);if(!rc)rc=write_file(job,header,sizeof(header),sizeof(header),size);
+    } else if(size!=UINT64_MAX) {
+        job->link_size=size;
+        psmtp_sha256_init(&hash);psmtp_sha256_update(&hash,job->source_url,strlen(job->source_url));psmtp_sha256_final(&hash,key);
+        checkpoint_paths(job,name,size,0,key);
+        rc=open_file(job,name,size,0);
+        if(!rc && job->received){
+            int close_rc=psmtp_https_close(job->source);job->source=NULL;if(close_rc)return close_rc;
+            rc=reopen_link_at(job);
+            if(rc){job->source_error=PSMTP_DOWNLOAD_SOURCE_RESPONSE;if(job->report)job->report->source_error=job->source_error;
+                fprintf(psmtp_work_log(job->work),"stage=download-range-resume status=%d offset=%" PRIu64 " total=%" PRIu64 "\n",rc,job->received,size);}
         }
-        uint64_t package_size = 0;
-        for (unsigned i = 0; i < 8; ++i) package_size = (package_size << 8) | header[0x430 + i];
-        if (memcmp(header, "\x7f" "CNT", 4) || package_size < 0x2000 || package_size > PSMTP_DOWNLOAD_MAX ||
-            (size != UINT64_MAX && package_size != size)) {
-            job->source_error = PSMTP_DOWNLOAD_SOURCE_PKG;
-            if (job->report) job->report->source_error = job->source_error;
-            return MTP_VERIFY;
-        }
-        size = package_size;
-        rc = begin_install(job, name, size);
-        if (!rc) rc = write_file(job, header, sizeof(header), sizeof(header), size);
-    } else rc = begin_file(job, name, size);
-    job->link_size = size;
-    fprintf(psmtp_work_log(job->work), "stage=download-link-destination status=%d install=%d bytes=%" PRIu64 "\n",
-            rc, install, size);
+    } else {
+        rc=begin_file(job,name,size); /* Unknown-length responses cannot be resumed safely. */
+    }
+    job->link_size=size;
+    job->last_checkpoint=job->received;
+    fprintf(psmtp_work_log(job->work),"stage=download-link-destination status=%d install=%d bytes=%" PRIu64 " resume=%d\n",rc,install,size,job->received>0);
     return rc;
 }
 
@@ -615,22 +648,47 @@ static uint32_t download_error_status(void *user, int status) {
 }
 
 static int run_link(void *user) {
-    usb_download *job = user;
-    uint8_t *buffer = malloc(PSMTP_DOWNLOAD_CHUNK);
-    if (!buffer) return MTP_MEMORY;
-    int rc;
-    for (;;) {
-        size_t count;
-        rc = psmtp_https_read(job->source, buffer, PSMTP_DOWNLOAD_CHUNK, &count);
-        if (rc || !count) break;
-        uint64_t limit = job->link_size == UINT64_MAX ? PSMTP_DOWNLOAD_MAX : job->link_size;
-        if (count > limit - job->received) { rc = MTP_VERIFY; break; }
-        rc = write_file(job, buffer, count, job->received + count, job->link_size);
-        if (rc) break;
+    usb_download *job=user;uint8_t *buffer=malloc(PSMTP_DOWNLOAD_CHUNK);int rc=MTP_OK;
+    if(!buffer)return MTP_MEMORY;
+    for(;;){
+        size_t count=0;
+        if(job->link_size!=UINT64_MAX && job->received==job->link_size)break;
+        if(!job->source){rc=reopen_link_at(job);if(rc)break;}
+        rc=psmtp_https_read(job->source,buffer,PSMTP_DOWNLOAD_CHUNK,&count);
+        if(rc || !count){
+            if(!rc && job->link_size!=UINT64_MAX && job->received==job->link_size)break;
+            if(!rc)rc=MTP_IO; /* Premature EOF is treated as a broken connection and resumed with Range. */
+            if(rc==MTP_CANCELLED || rc==MTP_NO_SPACE || rc==MTP_VERIFY || rc==MTP_PROTOCOL)break;
+            if(job->link_size==UINT64_MAX || !job->checkpoint[0])break;
+            int saved=save_checkpoint(job,job->received);if(saved){rc=saved;break;}
+            if(job->source){int closed=psmtp_https_close(job->source);job->source=NULL;if(closed){rc=closed;break;}}
+            if(job->report)__atomic_store_n(&job->report->reconnecting,1,__ATOMIC_RELEASE);
+            fprintf(psmtp_work_log(job->work),"stage=download-network-retry offset=%" PRIu64 " total=%" PRIu64 "\n",job->received,job->link_size);
+            for(unsigned attempt=0;!psmtp_work_cancelled(job->work);++attempt){
+                rc=psmtp_work_pause_point(job->work);if(rc)break;
+                sceKernelUsleep(attempt<5?1000000:3000000);
+                rc=reopen_link_at(job);
+                if(!rc){if(job->report)__atomic_store_n(&job->report->reconnecting,0,__ATOMIC_RELEASE);break;}
+                if(rc==MTP_RESPONSE || rc==MTP_VERIFY || rc==MTP_PROTOCOL || rc==MTP_UNSUPPORTED){
+                    job->source_error=PSMTP_DOWNLOAD_SOURCE_RESPONSE;if(job->report){job->report->source_error=job->source_error;__atomic_store_n(&job->report->reconnecting,0,__ATOMIC_RELEASE);}break;
+                }
+            }
+            if(rc){if(job->report)__atomic_store_n(&job->report->reconnecting,0,__ATOMIC_RELEASE);break;}
+            continue;
+        }
+        uint64_t limit=job->link_size==UINT64_MAX?PSMTP_DOWNLOAD_MAX:job->link_size;
+        if(job->received>limit || count>limit-job->received){rc=MTP_VERIFY;break;}
+        rc=write_file(job,buffer,count,job->received+count,job->link_size);
+        if(rc)break;
+        if(job->checkpoint[0] && job->received-job->last_checkpoint>=1024u*1024u){
+            rc=save_checkpoint(job,job->received);if(rc)break;job->last_checkpoint=job->received;
+        }
     }
     free(buffer);
-    if (!rc && job->link_size != UINT64_MAX && job->received != job->link_size) rc = MTP_VERIFY;
-    if (!rc) rc = publish_file(job, job->received, NULL);
+    if(job->source){int close_rc=psmtp_https_close(job->source);job->source=NULL;if(!rc)rc=close_rc;}
+    if(!rc && job->link_size!=UINT64_MAX && job->received!=job->link_size)rc=MTP_VERIFY;
+    if(!rc)rc=publish_file(job,job->received,NULL);
+    if(!rc && job->report)job->report->paused=0;
     return rc;
 }
 
@@ -712,6 +770,7 @@ files:
         int closed = psmtp_https_close(job.source);
         if (!cleanup) cleanup = closed;
     }
+    free(job.source_url);free(job.source_agent);free(job.source_referer);free(job.source_cookie);
     if (job.install) {
         if (rc) __atomic_store_n(&job.install->transfer_error, rc, __ATOMIC_RELEASE);
         psmtp_usb_install_release(job.install);

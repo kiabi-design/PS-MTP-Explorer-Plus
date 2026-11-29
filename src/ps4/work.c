@@ -26,7 +26,7 @@
 struct psmtp_work {
     OrbisPthread thread;int started,done,cancel,result;
     psmtp_sync gate,mailbox,log_writer;OrbisPthread primary,io_thread;
-    int pause_requested,shutdown_requested,paused,error,separate_owner,cancel_between_requests;
+    int pause_requested,system_pause,manual_pause,shutdown_requested,paused,error,separate_owner,cancel_between_requests;
     unsigned system_epoch,flush_epoch,flushed_epoch,resume_epoch,validated_epoch,transport_epoch;
     uint64_t pause_started,pause_total,last_checkpoint;
     int (*flush)(void *),(*validate)(void *);void *io_user;
@@ -47,16 +47,32 @@ static uint64_t work_now(void){
     struct timespec t={0};return psmtp_monotonic_time(&t)?0:(uint64_t)t.tv_sec*1000+(uint64_t)t.tv_nsec/1000000;
 #endif
 }
+static int checkpoint(psmtp_work *w,int transport);
 static void work_error(psmtp_work *w,int rc){if(rc)__atomic_store_n(&w->error,rc,__ATOMIC_RELEASE);psmtp_sync_notify(&w->gate);}
 int psmtp_work_pause_requested(psmtp_work *w){return w && __atomic_load_n(&w->pause_requested,__ATOMIC_ACQUIRE);}
+void psmtp_work_set_paused(psmtp_work *w,int paused){
+    int effective;uint64_t now;if(!w)return;
+    if(psmtp_sync_lock(&w->gate)){work_error(w,MTP_IO);return;}
+    now=work_now();w->manual_pause=!!paused;effective=!!(w->system_pause||w->manual_pause);
+    if(effective!=w->pause_requested){
+        if(effective){w->pause_started=now;++w->flush_epoch;}
+        else {if(now>=w->pause_started)w->pause_total+=now-w->pause_started;w->pause_started=0;++w->resume_epoch;}
+        __atomic_store_n(&w->pause_requested,effective,__ATOMIC_RELEASE);
+        psmtp_sync_signal_locked(&w->gate);
+    }
+    psmtp_sync_unlock(&w->gate);
+}
+int psmtp_work_pause_point(psmtp_work *w){return w?checkpoint(w,0):MTP_STATE;}
 void psmtp_work_system(psmtp_work *w,int paused,unsigned epoch,int shutdown){
     uint64_t now;int changed=0;if(!w)return;if(psmtp_sync_lock(&w->gate)){work_error(w,MTP_IO);return;}now=work_now();
-    if(paused!=w->pause_requested){
+    w->system_pause=!!paused;
+    {int effective=!!(w->system_pause||w->manual_pause);
+    if(effective!=w->pause_requested){
         changed=1;
-        if(paused){w->pause_started=now;++w->flush_epoch;}
+        if(effective){w->pause_started=now;++w->flush_epoch;}
         else {if(now>=w->pause_started)w->pause_total+=now-w->pause_started;w->pause_started=0;++w->resume_epoch;}
-        __atomic_store_n(&w->pause_requested,!!paused,__ATOMIC_RELEASE);
-    }
+        __atomic_store_n(&w->pause_requested,effective,__ATOMIC_RELEASE);
+    }}
     if(epoch!=w->system_epoch){w->system_epoch=epoch;++w->resume_epoch;changed=1;}
     if(shutdown && !w->shutdown_requested){__atomic_store_n(&w->shutdown_requested,1,__ATOMIC_RELEASE);changed=1;}
     if(changed)psmtp_sync_signal_locked(&w->gate);psmtp_sync_unlock(&w->gate);
@@ -150,12 +166,16 @@ int psmtp_work_cancelled(psmtp_work *w){return __atomic_load_n(&w->cancel,__ATOM
 int psmtp_work_source_state(void *user,int *pause,unsigned *epoch){psmtp_work *w=user;int cancelled=psmtp_work_cancelled(w);if(psmtp_sync_lock(&w->gate))return MTP_IO;*pause=w->pause_requested;*epoch=w->resume_epoch;psmtp_sync_unlock(&w->gate);return cancelled?MTP_CANCELLED:0;}
 void psmtp_work_cancel(psmtp_work *w){if(w){__atomic_store_n(&w->cancel,1,__ATOMIC_RELEASE);psmtp_sync_notify(&w->gate);}}
 void psmtp_work_shutdown(psmtp_work *w){if(w){__atomic_store_n(&w->shutdown_requested,1,__ATOMIC_RELEASE);__atomic_store_n(&w->cancel,1,__ATOMIC_RELEASE);psmtp_sync_wake(&w->gate);}}
-int psmtp_work_progress(void *v,enum mtp_copy_phase phase,uint64_t done,uint64_t total){
-    psmtp_work *w=v;
-    if(w->started && checkpoint(w,0))return 1;
+int psmtp_work_progress_passive(void *v,enum mtp_copy_phase phase,uint64_t done,uint64_t total){
+    psmtp_work *w=v;if(!w)return 1;
     if(psmtp_sync_lock(&w->mailbox)){work_error(w,MTP_IO);return 1;}
     w->progress.phase=phase;w->progress.done=done;w->progress.total=total;w->progress.install=0;
     psmtp_sync_unlock(&w->mailbox);return psmtp_work_cancelled(w);
+}
+int psmtp_work_progress(void *v,enum mtp_copy_phase phase,uint64_t done,uint64_t total){
+    psmtp_work *w=v;
+    if(w && w->started && checkpoint(w,0))return 1;
+    return psmtp_work_progress_passive(v,phase,done,total);
 }
 void psmtp_work_install_progress(psmtp_work *w,const psmtp_install_report *r){
     if(w->started && work_checkpoint(w))return;
@@ -197,7 +217,7 @@ int psmtp_work_start(psmtp_work *w,psmtp_work_fn fn,void *user,mtp_client *clien
     memset(&w->progress,0,sizeof(w->progress));w->progress.phase=MTP_COPY_PREPARE;
     w->fn=fn;w->user=user;w->client=client;w->result=0;
     w->flush=w->validate=NULL;w->io_user=NULL;w->separate_owner=0;
-    w->last_checkpoint=0;w->cancel_between_requests=0;
+    w->last_checkpoint=0;w->cancel_between_requests=0;w->manual_pause=0;w->system_pause=0;
     w->flushed_epoch=w->flush_epoch;w->validated_epoch=w->transport_epoch=w->resume_epoch;
     if(psmtp_work_pause_requested(w))++w->flush_epoch;
     __atomic_store_n(&w->paused,0,__ATOMIC_RELEASE);__atomic_store_n(&w->error,0,__ATOMIC_RELEASE);

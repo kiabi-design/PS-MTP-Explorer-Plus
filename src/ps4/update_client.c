@@ -159,7 +159,7 @@ done:
     else {free(h);__atomic_store_n(&http_in_use,0,__ATOMIC_RELEASE);}
     return rc;
 }
-static int http_open(update_http **out,const char *url,psmtp_work *work,int download,const psmtp_download_link *link){
+static int http_open(update_http **out,const char *url,psmtp_work *work,int download,const psmtp_download_link *link,uint64_t range_offset){
     update_http *h;int rc;uint64_t now=update_now();*out=NULL;
     if(!now || (!link && !psmtp_update_https(url)))return MTP_UNSUPPORTED;
     if(__atomic_exchange_n(&http_in_use,1,__ATOMIC_ACQ_REL))return MTP_STATE;
@@ -197,15 +197,20 @@ static int http_open(update_http **out,const char *url,psmtp_work *work,int down
             if(h->log)fputs("stage=https-missing-symbol symbol=sceHttpAddRequestHeader\n",h->log);
             return online_failure(h,"resolve-request-header",0,MTP_UNSUPPORTED);
         }
+        char range_header[64];
         if (add(h->request, "Accept-Encoding", "identity", 0) ||
             (*link->referer && add(h->request, "Referer", link->referer, 0)) ||
             (*link->cookie && add(h->request, "Cookie", link->cookie, 0))) return MTP_IO;
+        if (range_offset) {
+            snprintf(range_header,sizeof(range_header),"bytes=%" PRIu64 "-",range_offset);
+            if (add(h->request,"Range",range_header,0)) return MTP_IO;
+        }
     }
 #endif
     rc=h->api.send(h->request,NULL,0);if(h->log)fprintf(h->log,"stage=update-http-send download=%d native=0x%08x\n",download,(unsigned)rc);if(rc)return online_failure(h,"send-request",rc,MTP_IO);
     if(h->api.status(h->request,&h->http_status))return MTP_IO;
     if(h->log)fprintf(h->log,"stage=update-http-status download=%d code=%d tls-verification=bundled-roots\n",download,h->http_status);
-    if(h->http_status!=200)return MTP_RESPONSE;
+    if(h->http_status!=(range_offset?206:200))return MTP_RESPONSE;
     return update_check(h);
 }
 static int read_piece(update_http *h,void *bytes,size_t cap,size_t *got){int n,rc=update_check(h);*got=0;if(rc)return rc;n=h->api.read(h->request,bytes,(uint32_t)cap);if(n<0)return online_failure(h,"read-response",n,MTP_IO);if((unsigned)n>cap)return MTP_PROTOCOL;*got=(size_t)n;return update_check(h);}
@@ -252,6 +257,25 @@ static int direct_response_headers(update_http *h, char **headers, size_t *lengt
     if (psmtp_optional_symbol(h->modules[2], "sceHttpGetAllResponseHeaders", &get_headers, sizeof(get_headers)) ||
         get_headers(h->request, headers, length) || !*headers) return MTP_IO;
     return 0;
+}
+static int range_header_valid(const char *headers,size_t length,uint64_t offset,uint64_t expected_total){
+    const char *p=headers,*end=headers+length;int found=0;
+    while(p<end){const char *lf=memchr(p,'\n',(size_t)(end-p));const char *line_end=lf?lf:end;
+        if((size_t)(line_end-p)>14 && !strncasecmp(p,"Content-Range:",14)){
+            const char *v=p+14,*dash,*slash;uint64_t start=0,last=0,total=0;
+            while(v<line_end && (*v==' '||*v=='\t'))++v;
+            if(line_end-v<7 || strncasecmp(v,"bytes ",6))return 0;v+=6;
+            dash=memchr(v,'-',(size_t)(line_end-v));slash=dash?memchr(dash+1,'/',(size_t)(line_end-dash-1)):NULL;
+            if(!dash||!slash)return 0;
+            for(const char *q=v;q<dash;++q){if(*q<'0'||*q>'9'||start>(UINT64_MAX-(unsigned)(*q-'0'))/10)return 0;start=start*10+(unsigned)(*q-'0');}
+            for(const char *q=dash+1;q<slash;++q){if(*q<'0'||*q>'9'||last>(UINT64_MAX-(unsigned)(*q-'0'))/10)return 0;last=last*10+(unsigned)(*q-'0');}
+            for(const char *q=slash+1;q<line_end&&*q!='\r';++q){if(*q<'0'||*q>'9'||total>(UINT64_MAX-(unsigned)(*q-'0'))/10)return 0;total=total*10+(unsigned)(*q-'0');}
+            if(start!=offset || last<start || total<=last || last!=total-1 || (expected_total!=UINT64_MAX&&total!=expected_total))return 0;
+            found=1;
+        }
+        p=lf?lf+1:end;
+    }
+    return found;
 }
 #endif
 
@@ -306,7 +330,7 @@ static int same_link_origin(const char *first, const char *second) {
     return a == b && !strncasecmp(first + 8, second + 8, a);
 }
 
-int psmtp_https_open_link(psmtp_https_stream **out, const psmtp_download_link *link, psmtp_work *work, uint64_t *size) {
+int psmtp_https_open_link(psmtp_https_stream **out, const psmtp_download_link *link, psmtp_work *work, uint64_t range_offset, uint64_t *size) {
     *out = NULL;
     if (!direct_link_valid(link->url)) return MTP_PROTOCOL;
     int rc;
@@ -314,7 +338,7 @@ int psmtp_https_open_link(psmtp_https_stream **out, const psmtp_download_link *l
     char *owned_url = NULL;
     uint64_t started = update_now();
     for (unsigned attempt = 0;; ++attempt) {
-        rc = http_open(out, request.url, work, 1, &request);
+        rc = http_open(out, request.url, work, 1, &request, range_offset);
         int status = psmtp_https_http_status(*out);
         if (rc && (rc != MTP_RESPONSE || (status != 301 && status != 302 && status != 303 &&
                                          status != 307 && status != 308))) break;
@@ -340,9 +364,23 @@ int psmtp_https_open_link(psmtp_https_stream **out, const psmtp_download_link *l
     update_http *h = *out;
     int type = -1;
     uint64_t length = 0;
-    if (!h->api.length(h->request, &type, &length) && type == 0) {
-        if (length > PSMTP_DOWNLOAD_MAX || (*size != UINT64_MAX && length != *size)) return MTP_VERIFY;
-        *size = length;
+    if (h->api.length(h->request, &type, &length)) return MTP_VERIFY;
+    if (type == 0) {
+        if (range_offset) {
+            if (*size == UINT64_MAX || range_offset > *size || length != *size-range_offset) return MTP_VERIFY;
+        } else {
+            if (length > PSMTP_DOWNLOAD_MAX || (*size != UINT64_MAX && length != *size)) return MTP_VERIFY;
+            *size = length;
+        }
+    }
+    if (range_offset) {
+#ifndef PSMTP_TEST_UPDATER
+        char *headers=NULL;size_t headers_length=0;
+        if (direct_response_headers(h,&headers,&headers_length) ||
+            !range_header_valid(headers,headers_length,range_offset,*size)) return MTP_VERIFY;
+#else
+        return MTP_UNSUPPORTED;
+#endif
     }
     h->deadline = UINT64_MAX;
     return MTP_OK;
@@ -399,7 +437,7 @@ int psmtp_update_run(void *v,psmtp_work *work){
     psmtp_update_job *job=v;update_http *h=NULL;int rc,close_rc;char manifest[PSMTP_UPDATE_MANIFEST_LIMIT+1];size_t used=0,n;
     if(!job || !work)return MTP_STATE;
     if(job->download && (!psmtp_update_newer(&job->manifest,PSMTP_PACKAGE_VERSION) || !psmtp_update_https(job->manifest.url)))return MTP_STATE;
-    rc=http_open(&h,job->download?job->manifest.url:PSMTP_UPDATE_URL,work,job->download,NULL);if(rc)goto end;
+    rc=http_open(&h,job->download?job->manifest.url:PSMTP_UPDATE_URL,work,job->download,NULL,0);if(rc)goto end;
     if(job->download){rc=save_package(h,job);goto end;}
     while(used<sizeof(manifest)-1){rc=read_piece(h,manifest+used,sizeof(manifest)-1-used,&n);if(rc)goto end;if(!n)break;used+=n;}
     if(used==sizeof(manifest)-1){rc=read_piece(h,h->buffer,1,&n);if(rc)goto end;if(n){rc=MTP_LIMIT;goto end;}}

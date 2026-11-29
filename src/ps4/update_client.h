@@ -9,8 +9,9 @@ typedef struct {psmtp_update_manifest manifest;int download;char saved_path[256]
 int psmtp_update_run(void *,psmtp_work *);
 typedef struct psmtp_https_stream psmtp_https_stream;
 /* Caller closes even a partially opened stream. Credential headers stay bound
- * to the original origin when a source redirects. */
-int psmtp_https_open_link(psmtp_https_stream **, const psmtp_download_link *, psmtp_work *, uint64_t *);
+ * to the original origin when a source redirects. A nonzero range_offset uses
+ * Range and requires a validated 206 Content-Range response. */
+int psmtp_https_open_link(psmtp_https_stream **, const psmtp_download_link *, psmtp_work *, uint64_t, uint64_t *);
 int psmtp_https_http_status(const psmtp_https_stream *);
 int psmtp_https_read(psmtp_https_stream *, void *, size_t, size_t *);
 int psmtp_https_close(psmtp_https_stream *);
